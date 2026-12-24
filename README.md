@@ -1,49 +1,103 @@
 # Simulado de Congelamento
 
-Mostra o que acontece com um pool de crédito na Stellar quando o emissor congela ou confisca o ativo dado como garantia.
+**Um teste de segurança para pools de empréstimo na Stellar.** Ele responde a uma pergunta: o que acontece com o dinheiro do pool se o emissor congelar ou confiscar o token dado como garantia?
 
-> Em construção para o Stellar Hacks: Full Orbit. Só testnet, sem auditoria.
+> Protótipo para o hackathon Stellar Hacks: Full Orbit. Não passou por auditoria. As transações acontecem só na testnet, com tokens sem valor.
 
-## Rodar o simulado na testnet
+## O problema
 
-Requer Node 22.18 ou mais novo. As contas são criadas e financiadas sozinhas, em `testnet/.keys/`.
+1. Uma pessoa deixa um token como garantia e pega dólares emprestados de um pool.
+2. Alguns tokens, como os de títulos e fundos, permitem que o emissor **congele** ou **confisque** saldos.
+3. Se o emissor fizer isso com o saldo do pool, a garantia trava ou some. **O pool não percebe e continua emprestando.**
+
+Reproduzimos essa falha na testnet, com o mesmo contrato de pool que a Blend v2 usa na rede principal:
+
+- [O emissor confisca a garantia](https://stellar.expert/explorer/testnet/tx/2047fd65304ee512f5ae74b70aa02dc9b7417ae2dbf223545c812d3141a39af4)
+- [O devedor pega mais dinheiro mesmo assim](https://stellar.expert/explorer/testnet/tx/006c04c5a717da23d268f00485bf18ed17aa589a58b3783d2d6b23a11e82da34)
+
+## O que o projeto faz
+
+Ele lê a configuração de um pool, cria uma cópia no seu computador e testa quatro situações. Este é o resultado de um exemplo com US$ 85 mil em garantia e US$ 54,5 mil de dívida:
+
+| Situação | Prejuízo que sobra para o pool |
+|---|---|
+| Tudo normal | zero |
+| O emissor congela a garantia | US$ 54,5 mil |
+| O emissor confisca a garantia | US$ 43,9 mil |
+| Quem compraria a garantia não tem autorização para recebê-la | US$ 54,5 mil |
+
+O prejuízo cai primeiro no fundo de proteção do pool, chamado de *backstop*.
+
+**Para quem é:** quem administra um pool e quer saber o risco de um token antes de aceitá-lo como garantia.
+
+## Teste em um comando
+
+Você precisa do [Rust](https://rustup.rs). O exemplo já vem no repositório:
+
+```bash
+cd engine
+cargo run -- configs/testnet-rwa.json --asset RWATEST
+```
+
+A primeira execução demora mais, porque baixa e compila as dependências. O resultado é um relatório em JSON. Em cada situação, a lista `failures` mostra o que deu errado:
+
+| No relatório | Significa |
+|---|---|
+| `books_overstate_collateral` | o pool acha que tem mais garantia do que tem |
+| `borrow_accepted_after_event` | o pool continuou emprestando depois do problema |
+| `liquidator_cannot_exit` | quem comprou a garantia não conseguiu sacá-la por inteiro |
+| `bad_debt` | sobrou dívida que ninguém pagou |
+
+## Teste um pool real
+
+Você também precisa do [Node.js](https://nodejs.org) 22.18 ou mais novo. Este passo só lê dados públicos: não envia transações nem pede chaves.
+
+```bash
+# 1. Leia o pool
+cd reader
+npm install
+npm run --silent read -- ENDERECO_DO_POOL > ../pool.json
+
+# 2. Rode o teste
+cd ../engine
+cargo run -- ../pool.json --asset CODIGO_DO_TOKEN
+```
+
+- `--c-factor 0.75` testa um token que o pool ainda não aceita como garantia. Aqui, cada US$ 100 em tokens contam como US$ 75. O token já precisa estar cadastrado no pool.
+- `--network testnet`, no passo 1, lê um pool da testnet.
+
+## Repita o ataque na testnet
 
 ```bash
 cd testnet
 npm install
-npm run stack   # publica a Blend v2 de teste; pula se já existir em deployments/
-npm run pool    # cria um pool ativo com um empréstimo sobre o RWA
-npm run drill   # congela, descongela e confisca a garantia
+rm deployments/testnet.json   # remove os endereços do autor, para você criar os seus
+npm run stack                 # instala os contratos
+npm run pool                  # cria um pool com um empréstimo
+npm run drill                 # congela e confisca a garantia
 ```
 
-O repositório já traz a instalação do autor em `testnet/deployments/testnet.json`. Para criar a sua, apague esse arquivo antes do `npm run stack`: sem as chaves do autor, os contratos dele não aceitam seus comandos.
+As contas de teste são criadas automaticamente. Cada pool serve para um só ataque, porque o confisco não pode ser desfeito. Para repetir, rode `npm run pool` e `npm run drill`.
 
-## Testar um pool antes de listar um ativo
+## Limites
 
-Requer também Rust. O leitor só consulta a rede; o motor roda na sua máquina e leva menos de um segundo.
-
-```bash
-cd reader && npm install
-npm run --silent read -- <endereço do pool> > ../pool.json      # --network testnet para a testnet
-cd ../engine
-cargo run --release -- ../pool.json --asset CETES --c-factor 0.75 > ../relatorio.json
-```
-
-Sem a rede, use a configuração que já vem no repositório: `cargo run -- configs/testnet-rwa.json --asset RWATEST`.
-
-O motor usa o contrato de pool que roda na mainnet (`a41fc53d…`) e compara quatro cenários: controle, congelamento, confisco e liquidante sem autorização. A mesma entrada gera sempre o mesmo arquivo. Os limites do teste vêm no próprio relatório, em `limits`.
-
-Testes: `cargo test` em `engine/`; `npm run typecheck` em `reader/` e `testnet/`.
+- O teste usa uma cópia nova do pool, não as posições reais dos usuários.
+- Os valores e a queda de preço são hipóteses, não previsões.
+- Só funciona com pools da Blend v2 e tokens clássicos da Stellar.
+- Ainda não há página web nem registro dos relatórios na blockchain.
 
 ## Pastas
 
-- `reader/`: lê a configuração de um pool e os poderes de cada emissor
-- `engine/`: motor de simulação e relatório em JSON
+| Pasta | Conteúdo |
+|---|---|
+| `reader/` | lê a configuração de um pool |
+| `engine/` | faz a simulação e gera o relatório |
+| `testnet/` | repete o ataque na testnet |
+| `spike/` | primeiros experimentos |
+| `docs/` | detalhes técnicos |
 
-- `testnet/`: instalação, criação de pool e simulado ao vivo
-- `spike/`: os mesmos cenários em teste local, sobre o código da Blend v2
-- `docs/`: escopo técnico
+Para rodar os testes automáticos: `cd engine && cargo test`.
 
 ## Licença
 
-AGPL-3.0. A Blend v2, da qual o `spike/` deriva, usa a mesma licença.
+AGPL-3.0, a mesma da Blend v2.
