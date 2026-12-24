@@ -17,7 +17,19 @@ Teste local no código da Blend v2 com um SAC real. Garantia: 200 mil tokens a U
 
 Após o confisco, a contabilidade do pool registra 235 mil tokens e o saldo real é 35 mil.
 
-Limites do teste: o liquidante aceita o leilão sem checar o ativo. Um liquidante racional não daria lance, e a perda iria para depositantes e backstop. Esse caminho ainda não foi testado.
+Limites do teste: o liquidante aceita o leilão sem checar o ativo. Um liquidante racional não daria lance, e a perda iria para depositantes e backstop. O motor confirmou esse caminho em 24/12 (abaixo).
+
+## O que o motor mostrou (24/12/2026)
+Configuração do pool da testnet, com 85 mil dólares de garantia e 54,5 mil de dívida. O liquidante cuidadoso só dá lance quando o que consegue sacar cobre o que paga.
+
+| Cenário | Lance do cuidadoso | Dívida ruim | Quem só depositou o RWA saca |
+|---|---|---|---|
+| Controle | ledger 200, paga tudo | 0 | tudo |
+| Congelamento | ledger 400, paga zero | 54,5 mil | nada |
+| Confisco | ledger 361, paga 10,6 mil | 43,9 mil | nada: o liquidante leva o que sobrou |
+| Liquidante sem autorização | ledger 400, paga zero | 54,5 mil | tudo |
+
+A dívida ruim passa para o fundo de proteção (backstop). O leilão seguinte, em que o fundo paga, não é simulado. O cenário sem autorização supõe que os liquidantes estão bloqueados.
 
 ## Simulado ao vivo na testnet (24/12/2026)
 Pool `CBRJXE6R…`, com o mesmo binário (`a41fc53d…`) dos três pools lidos na mainnet. A instalação da Blend é própria, porque ativar um pool na oficial exige cerca de 500 mil BLND.
@@ -33,7 +45,9 @@ Transações em `testnet/deployments/`.
 |---|---|---|---|
 | `CBAKAZUE…` | 0, ativo | nenhum | USDC, EURC |
 | `CAJJZSGM…` (Fixed V2) | 3, restrito | nenhum | USDC, EURC |
-| `CCCCIQSD…` (YieldBlox V2) | 3, restrito | USDGLO, USTRY, CETES, PYUSD, em saldos pequenos | USDC, EURC |
+| `CCCCIQSD…` (YieldBlox V2) | 3, restrito | PYUSD (garantia, fator 0,90) e USDGLO (fator 0) | USDC, EURC, USTRY e CETES |
+
+USTRY e CETES têm a flag de confisco no emissor, mas o saldo deste pool nasceu sem a marca e não pode ser confiscado. Ambos têm fator 0, ou seja, não valem como garantia. O leitor separa flag do emissor e marca do saldo.
 
 Consequência: quase não há exposição a confisco na Blend hoje. O produto vende **teste antes da listagem**, não monitoramento de perda atual. A lista de pools pode estar incompleta, e Templar, XOXNO e outros não foram lidos.
 
@@ -50,8 +64,8 @@ Consequência: quase não há exposição a confisco na Blend hoje. O produto ve
 | Dia | Entrega | Pronto quando |
 |---|---|---|
 | 24/12 | Pool de teste ativo na testnet (**feito**) | um empréstimo sobre o RWA de teste confirma |
-| 25/12 | Motor com quatro cenários e JSON | roda com a configuração de um pool real |
-| 26/12 | Registro on-chain e leitor de poderes | relatório registrado e conferido pelo hash |
+| 25/12 | Motor com quatro cenários e JSON (**feito em 24/12**, com o leitor de poderes) | roda com a configuração de um pool real |
+| 26/12 | Registro on-chain | relatório registrado e conferido pelo hash |
 | 27/12 | Página do relatório | fluxo completo sem terminal |
 | 28/12 | README, testes, CI, vídeo | outra máquina reproduz do zero |
 | 29/12 | Submissão pela manhã | folga até as 17h |

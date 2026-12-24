@@ -1,0 +1,111 @@
+//! O relatório em JSON. Sem data nem número aleatório: a mesma entrada gera os mesmos bytes, e
+//! por isso o hash do arquivo serve de prova.
+use blend_contract_sdk::pool::WASM as POOL_WASM;
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+
+use crate::config::Pool;
+use crate::plan::{decimal, Options, Plan};
+use crate::scenario::{self, Scenario, EVENTS};
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Report {
+    pub schema: u32,
+    pub engine: &'static str,
+    /// SHA-256 do arquivo de configuração lido.
+    pub config_sha256: String,
+    pub subject: Subject,
+    pub test: Test,
+    pub scenarios: Vec<Scenario>,
+    pub limits: Vec<&'static str>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Subject {
+    pub network: String,
+    pub pool: String,
+    pub name: String,
+    pub ledger: u32,
+    pub pool_wasm: String,
+    pub engine_wasm: String,
+    /// `false` se o pool roda um contrato diferente do simulado.
+    pub same_contract: bool,
+    pub backstop_usd: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Test {
+    pub collateral: String,
+    pub collateral_asset: String,
+    pub collateral_issuer: Option<String>,
+    pub debt: String,
+    pub can_freeze: bool,
+    /// O emissor marca saldos novos como confiscáveis.
+    pub clawback_on_new_balances: bool,
+    /// O saldo que o pool tem hoje pode ser confiscado. `null` se ele nunca teve o ativo.
+    pub clawback_on_current_balance: Option<bool>,
+    pub c_factor: String,
+    pub borrower_collateral: String,
+    pub borrower_collateral_usd: String,
+    pub initial_borrow: String,
+    pub adjustments: Vec<String>,
+}
+
+const LIMITS: [&str; 4] = [
+    "Recria um pool novo com a configuração lida; não copia as posições reais dos usuários.",
+    "Recria só a garantia e o ativo emprestado; outras reservas do pool ficam de fora.",
+    "O tamanho das posições e a queda de preço são hipóteses do teste, não previsões.",
+    "Não simula o leilão em que o fundo de proteção paga a dívida ruim.",
+];
+
+pub fn sha256(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+pub fn build(config_json: &str, options: &Options) -> Result<Report, String> {
+    let pool: Pool = serde_json::from_str(config_json).map_err(|e| format!("configuração inválida: {e}"))?;
+    let (plan, reserves) = Plan::new(&pool, options)?;
+    // Cada cenário tem seu próprio ambiente, então podem rodar ao mesmo tempo.
+    let scenarios = std::thread::scope(|s| {
+        let plan = &plan;
+        let running: Vec<_> = EVENTS.map(|event| s.spawn(move || scenario::run(plan, event))).into();
+        running.into_iter().map(|t| t.join().map_err(|_| "um cenário parou no meio; veja a mensagem acima".to_string()))
+            .collect::<Result<Vec<_>, _>>()
+    })?;
+    let engine_wasm = sha256(POOL_WASM);
+    let issuer = reserves.collateral.powers.unwrap_or_default();
+    Ok(Report {
+        schema: 1,
+        engine: concat!("simulado-engine/", env!("CARGO_PKG_VERSION")),
+        config_sha256: sha256(config_json.as_bytes()),
+        test: Test {
+            collateral: reserves.collateral.code.clone(),
+            collateral_asset: reserves.collateral.asset.clone(),
+            collateral_issuer: reserves.collateral.issuer.clone(),
+            debt: reserves.debt.code.clone(),
+            can_freeze: issuer.auth_revocable,
+            clawback_on_new_balances: issuer.clawback_enabled,
+            clawback_on_current_balance: reserves.collateral.pool_balance.as_ref().map(|b| b.clawback),
+            c_factor: decimal(plan.collateral_config.c_factor.into()),
+            borrower_collateral: decimal(plan.borrower_collateral),
+            borrower_collateral_usd: decimal(plan.collateral_usd(plan.borrower_collateral)),
+            initial_borrow: decimal(plan.initial_borrow),
+            adjustments: plan.adjustments.clone(),
+        },
+        subject: Subject {
+            same_contract: engine_wasm == pool.pool_wasm,
+            engine_wasm,
+            network: pool.network,
+            pool: pool.pool,
+            name: pool.name,
+            ledger: pool.ledger,
+            pool_wasm: pool.pool_wasm,
+            backstop_usd: decimal(pool.backstop_usdc),
+        },
+        scenarios,
+        limits: LIMITS.into(),
+    })
+}
