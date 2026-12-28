@@ -1,123 +1,163 @@
-# Simulado de Congelamento
+# Freeze Drill
 
-**Um teste de segurança para pools de empréstimo na Stellar.** Ele responde a uma pergunta: o que acontece com o dinheiro do pool se o emissor congelar ou confiscar o token dado como garantia?
+**A stress test for lending pools on Stellar.** It answers one question: what happens to the pool's money if the issuer freezes or claws back the token used as collateral?
 
-> Protótipo para o hackathon Stellar Hacks: Full Orbit. Não passou por auditoria. As transações acontecem só na testnet, com tokens sem valor.
+[Leia em português](README.pt-BR.md) · [How it works in detail](docs/technical.md)
 
-## O problema
+> Prototype for Stellar Hacks: Full Orbit. Not audited. All transactions are on testnet, with worthless tokens.
 
-1. Uma pessoa deixa um token como garantia e pega dólares emprestados de um pool.
-2. Alguns tokens, como os de títulos e fundos, permitem que o emissor **congele** ou **confisque** saldos.
-3. Se o emissor fizer isso com o saldo do pool, a garantia trava ou some. **O pool não percebe e continua emprestando.**
+## The problem
 
-Reproduzimos essa falha na testnet, com o mesmo contrato de pool que a Blend v2 usa na rede principal:
+Many tokenized funds and bonds let their issuer **freeze** or **claw back** balances. If that happens to a token a lending pool holds as collateral, the collateral is locked or gone. **The pool does not notice, and keeps lending.**
 
-- [O emissor confisca a garantia](https://stellar.expert/explorer/testnet/tx/2047fd65304ee512f5ae74b70aa02dc9b7417ae2dbf223545c812d3141a39af4)
-- [O devedor pega mais dinheiro mesmo assim](https://stellar.expert/explorer/testnet/tx/006c04c5a717da23d268f00485bf18ed17aa589a58b3783d2d6b23a11e82da34)
+We reproduced this on testnet, with the same pool contract that Blend v2 runs on mainnet:
 
-## O que o projeto faz
+1. [The issuer claws back the collateral](https://stellar.expert/explorer/testnet/tx/2047fd65304ee512f5ae74b70aa02dc9b7417ae2dbf223545c812d3141a39af4). The pool's books still show 235,000 tokens; it holds 35,000.
+2. [The borrower takes out more money anyway](https://stellar.expert/explorer/testnet/tx/006c04c5a717da23d268f00485bf18ed17aa589a58b3783d2d6b23a11e82da34).
 
-Ele lê a configuração de um pool, cria uma cópia no seu computador e testa quatro situações. Este é o resultado de um exemplo com US$ 85 mil em garantia e US$ 54,5 mil de dívida:
+## What it does
 
-| Situação | Prejuízo que sobra para o pool |
+Freeze Drill reads a pool's settings, rebuilds the pool on your machine with Blend's real contracts, and runs four scenarios. In the built-in example, with $85,000 of collateral and $54,500 of debt:
+
+| Scenario | Debt nobody pays |
 |---|---|
-| Tudo normal | zero |
-| O emissor congela a garantia | US$ 54,5 mil |
-| O emissor confisca a garantia | US$ 43,9 mil |
-| Quem compraria a garantia não tem autorização para recebê-la | US$ 54,5 mil |
+| Business as usual | none |
+| The issuer freezes the collateral | $54,500 |
+| The issuer claws back the collateral | $43,900 |
+| The collateral buyer is not authorized to hold the token | $54,500 |
 
-O prejuízo cai primeiro no fundo de proteção do pool, chamado de *backstop*.
+The loss falls first on the pool's *backstop*, its insurance fund.
 
-**Para quem é:** quem administra um pool e quer saber o risco de um token antes de aceitá-lo como garantia.
+**Who it is for:** people who manage a pool and need to know the risk of a token before accepting it as collateral.
 
-## Use pela página
+![Report for the example: business as usual holds, the other three scenarios fail](docs/report.png)
 
-Você precisa do [Rust](https://rustup.rs) e do [Node.js](https://nodejs.org) 22.18 ou mais novo.
+## Run it
+
+With Docker:
+
+```bash
+docker build -t freeze-drill .
+docker run --rm -p 4173:4173 freeze-drill
+```
+
+Or with [Rust](https://rustup.rs) and [Node.js](https://nodejs.org) 22.18 or newer:
 
 ```bash
 cd web
 npm start
 ```
 
-Abra http://localhost:4173 e clique em **Usar um exemplo**, ou cole o endereço de um pool. A página está em português e inglês. A primeira execução demora mais, porque compila o motor.
+Open http://localhost:4173 and click **Use an example**, or paste a pool address. The page is in English and Portuguese. The first run takes a few minutes, because it compiles the engine.
 
-## Use pelo terminal
+## Check it on testnet
 
-O exemplo já vem no repositório:
+| Contract | Address |
+|---|---|
+| Lending pool (Blend v2) | [`CBRJXE…ZZKY`](https://stellar.expert/explorer/testnet/contract/CBRJXE6R3OTODQRTYVRTB47YVBTDLTKJDFAIYCU4XB7JYLYHJ7NZZZKY) |
+| Test RWA token, which its issuer can freeze and claw back | [`CDUXVM…CCBV`](https://stellar.expert/explorer/testnet/contract/CDUXVMBYRVYXMCIVUV6JFEMODKYX4AZW4IZDXL5INRMM4NVB76G3CCBV) |
+| Test USDC | [`CBTZKQ…HIBQ`](https://stellar.expert/explorer/testnet/contract/CBTZKQGLTMJRRRNEMOEHVTCHADQCPEBP2UWWQLXQ3BBS7VCQLZUSHIBQ) |
+| Price oracle | [`CBBLRT…5WYT`](https://stellar.expert/explorer/testnet/contract/CBBLRTLTZVNLHVWEVMUAZIK3KIWGJFH2KL6RUEH7CNBV3AHI4LUR5WYT) |
+| Backstop | [`CB34YE…V2B3`](https://stellar.expert/explorer/testnet/contract/CB34YEI6IKCJTCHVWLV7QKAYSWKV7CLJRBDASY26IKIQMWCBNO5KV2B3) |
+| Pool factory | [`CAVUHI…KFDS`](https://stellar.expert/explorer/testnet/contract/CAVUHI4QA7WWG6BRVEKR3XVYTVG3Q6PXJSYR6EGDOFNVGT46QF75KFDS) |
+
+The drill, in order:
+
+| Step | Result |
+|---|---|
+| Borrower opens the loan | [accepted](https://stellar.expert/explorer/testnet/tx/2c525670531d842a03df8cf200957c9328106d391b93ac03da829ccc208a3204) |
+| Issuer freezes the pool's balance | [accepted](https://stellar.expert/explorer/testnet/tx/95088af128d93576d526056cbc8e794f0919f052b905a5fcdf09c8e24292d30f) |
+| Borrower takes another loan | [accepted](https://stellar.expert/explorer/testnet/tx/4a259fea1da0b91ede64f896dbceae1fbcb8d8620f421c4d239d1ba77ae53782): this is the flaw |
+| Depositor tries to withdraw the token | refused, error 11 |
+| Issuer unfreezes the pool | [accepted](https://stellar.expert/explorer/testnet/tx/bb51d19fe164ff09797473ece595f26dcb6b4969ecd581eccbf8cfa9cdc4961e) |
+| Issuer claws back 200,000 tokens | [accepted](https://stellar.expert/explorer/testnet/tx/2047fd65304ee512f5ae74b70aa02dc9b7417ae2dbf223545c812d3141a39af4) |
+| Borrower takes another loan | [accepted](https://stellar.expert/explorer/testnet/tx/006c04c5a717da23d268f00485bf18ed17aa589a58b3783d2d6b23a11e82da34): this is the flaw |
+
+**On testnet:** the freeze, the clawback and the loans that should have been refused. **Simulated only:** the liquidation and the resulting losses.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  pool[(Pool on Stellar)] -->|settings, issuer powers| reader["reader/"]
+  reader --> engine["engine/<br>Blend contracts, 4 scenarios"]
+  engine --> report[JSON report]
+  report --> web["web/"]
+  report -->|SHA-256| registry["registry/<br>Soroban contract"]
+  web -.->|is this hash registered?| registry
+```
+
+| Folder | Content |
+|---|---|
+| `reader/` | reads a pool's settings and each issuer's powers |
+| `engine/` | runs the simulation and writes the report |
+| `web/` | the page |
+| `registry/` | Soroban contract that stores the hash of each report, to prove it has not changed |
+| `testnet/` | repeats the drill on testnet and registers reports |
+| `spike/` | first experiments |
+
+The same input always gives the same report, byte for byte. That is why its hash works as proof.
+
+## From the terminal
 
 ```bash
 cd engine
 cargo run -- configs/testnet-rwa.json --asset RWATEST
 ```
 
-A primeira execução demora mais, porque baixa e compila as dependências. O resultado é um relatório em JSON. Em cada situação, a lista `failures` mostra o que deu errado:
+In each scenario of the report, `failures` lists what went wrong:
 
-| No relatório | Significa |
+| In the report | Meaning |
 |---|---|
-| `books_overstate_collateral` | o pool acha que tem mais garantia do que tem |
-| `borrow_accepted_after_event` | o pool continuou emprestando depois do problema |
-| `liquidator_cannot_exit` | quem comprou a garantia não conseguiu sacá-la por inteiro |
-| `bad_debt` | sobrou dívida que ninguém pagou |
+| `books_overstate_collateral` | the pool records more collateral than it holds |
+| `borrow_accepted_after_event` | the pool kept lending after the event |
+| `liquidator_cannot_exit` | the collateral buyer could not withdraw all of it |
+| `bad_debt` | some debt was left that nobody paid |
 
-### Um pool real
-
-Este passo só lê dados públicos: não envia transações nem pede chaves.
+To test a real pool, read it first. This only reads public data: no transactions, no keys.
 
 ```bash
-# 1. Leia o pool
 cd reader
 npm install
-npm run --silent read -- ENDERECO_DO_POOL > ../pool.json
-
-# 2. Rode o teste
+npm run --silent read -- POOL_ADDRESS > ../pool.json
 cd ../engine
-cargo run -- ../pool.json --asset CODIGO_DO_TOKEN
+cargo run -- ../pool.json --asset TOKEN_CODE
 ```
 
-- `--c-factor 0.75` testa um token que o pool ainda não aceita como garantia. Aqui, cada US$ 100 em tokens contam como US$ 75. O token já precisa estar cadastrado no pool.
-- `--network testnet`, no passo 1, lê um pool da testnet.
+- `--c-factor 0.75` tests a token the pool does not accept as collateral yet, counting each $100 as $75. The token must already be listed in the pool.
+- `--network testnet`, in the read step, reads a testnet pool.
 
-## Repita o ataque na testnet
+## Repeat the drill
 
 ```bash
 cd testnet
 npm install
-rm deployments/testnet.json   # remove os endereços do autor, para você criar os seus
-npm run stack                 # instala os contratos
-npm run pool                  # cria um pool com um empréstimo
-npm run drill                 # congela e confisca a garantia
+rm deployments/testnet.json   # removes our addresses, so you create your own
+npm run stack                 # installs the contracts
+npm run pool                  # creates a pool with a loan
+npm run drill                 # freezes and claws back the collateral
 ```
 
-As contas de teste são criadas automaticamente. Cada pool serve para um só ataque, porque o confisco não pode ser desfeito. Para repetir, rode `npm run pool` e `npm run drill`.
+Test accounts are created automatically. A clawback cannot be undone, so each pool works for one drill. To repeat, run `npm run pool` and `npm run drill`.
 
-## Limites
+## Limits
 
-- O teste usa uma cópia nova do pool, não as posições reais dos usuários.
-- Os valores e a queda de preço são hipóteses, não previsões.
-- Só funciona com pools da Blend v2 e tokens clássicos da Stellar.
-- A página roda só no seu computador. O contrato que registra os relatórios está pronto, mas ainda não foi publicado na testnet.
+- It tests a fresh copy of the pool, not its users' real positions.
+- The amounts and the price drop are assumptions, not forecasts.
+- It only covers Blend v2 pools and classic Stellar tokens.
+- The token must already be listed in the pool.
+- The registry contract is tested, but not on testnet yet.
 
-## Pastas
-
-| Pasta | Conteúdo |
-|---|---|
-| `reader/` | lê a configuração de um pool |
-| `engine/` | faz a simulação e gera o relatório |
-| `web/` | página para usar o teste |
-| `registry/` | contrato que registra o hash de cada relatório, para provar que ele não mudou |
-| `testnet/` | repete o ataque na testnet e registra relatórios |
-| `spike/` | primeiros experimentos |
-| `docs/` | detalhes técnicos |
-
-## Testes automáticos
+## Tests
 
 ```bash
-(cd engine && cargo test)     # simulação
-(cd registry && cargo test)   # contrato
-(cd web && npm install && npm test)   # página; rode `npm start` antes, para compilar o motor
+(cd engine && cargo test && cargo build --release)
+(cd registry && cargo test)
+(cd reader && npm install)
+(cd web && npm install && npm test)   # needs the two steps above: engine build and reader
 ```
 
-Para testar o registro sem publicar nada, use uma rede Stellar local, com Docker:
+To try the registry without publishing anything, use a local Stellar network. You need Docker and [`stellar-cli`](https://developers.stellar.org/docs/tools/cli) 30 or newer.
 
 ```bash
 docker run --rm -d -p 127.0.0.1:8000:8000 stellar/quickstart:testing --local --enable rpc,horizon --limits unlimited
@@ -126,8 +166,8 @@ docker run --rm -d -p 127.0.0.1:8000:8000 stellar/quickstart:testing --local --e
 cd testnet && STELLAR_NETWORK=local npm run register -- ../relatorio.json
 ```
 
-Ao reiniciar a rede local, apague `testnet/deployments/local.json`: os contratos anteriores não existem mais.
+After restarting the local network, delete `testnet/deployments/local.json`: the old contracts no longer exist.
 
-## Licença
+## License
 
-AGPL-3.0, a mesma da Blend v2.
+AGPL-3.0, the same as Blend v2.
