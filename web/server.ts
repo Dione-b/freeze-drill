@@ -21,11 +21,13 @@ const FILES: Record<string, [string, string]> = {
 const CACHE_MS = 10 * 60_000;
 const MAX_CACHED = 50;
 const MAX_BODY = 4_096;
+/** Quantas simulações, e quantas leituras da rede, rodam ao mesmo tempo. */
+const MAX_RUNNING = 4;
 
 /** Códigos de erro da API. O texto de cada um, e o das recusas do motor, está em `public/text.js`. */
 export const ERROR_CODES = [
   "invalid_network", "invalid_pool", "unreadable_pool", "invalid_asset", "invalid_size", "invalid_factor",
-  "invalid_hash", "body_too_large", "invalid_json", "internal",
+  "invalid_hash", "body_too_large", "invalid_json", "busy", "internal",
 ] as const;
 interface ErrorBody { code: string; [value: string]: unknown }
 
@@ -35,6 +37,22 @@ class Refused extends Error {
   constructor(body: ErrorBody) { super(body.code); this.body = body; }
 }
 const refuse = (code: (typeof ERROR_CODES)[number]) => new Refused({ code });
+
+/** Recusa trabalho novo quando já há `MAX_RUNNING` em andamento, em vez de sobrecarregar a máquina. */
+function limiter() {
+  let running = 0;
+  return async <T>(work: () => Promise<T>): Promise<T> => {
+    if (running >= MAX_RUNNING) throw refuse("busy");
+    running++;
+    try {
+      return await work();
+    } finally {
+      running--;
+    }
+  };
+}
+const reading = limiter();
+const simulating = limiter();
 
 // A simulação usa exatamente a configuração que a pessoa viu na tela.
 const configs = new Map<string, { json: string; expires: number }>();
@@ -52,10 +70,10 @@ function poolId(network: unknown, pool: unknown): { network: "mainnet" | "testne
 async function config(network: "mainnet" | "testnet", pool: string): Promise<string> {
   const cached = configs.get(`${network}:${pool}`);
   if (cached && cached.expires > Date.now()) return cached.json;
-  const json = await readPool(connect(network), pool).catch((e) => {
+  const json = await reading(() => readPool(connect(network), pool).catch((e) => {
     console.error(e);
     throw refuse("unreadable_pool");
-  });
+  }));
   remember(network, pool, json);
   return json;
 }
@@ -125,7 +143,10 @@ async function route(req: IncomingMessage, url: URL): Promise<string | null> {
       return config(network, pool);
     }
     case "GET /api/record": return record(q.get("hash"));
-    case "POST /api/simulate": return simulate(await readBody(req));
+    case "POST /api/simulate": {
+      const body = await readBody(req);
+      return simulating(() => simulate(body));
+    }
     default: return null;
   }
 }
@@ -143,7 +164,7 @@ export const app = createServer(async (req, res) => {
     const json = await route(req, url);
     return json === null ? send(404, "text/plain", "não encontrado") : send(200, "application/json", json);
   } catch (e) {
-    if (e instanceof Refused) return send(400, "application/json", JSON.stringify({ error: e.body }));
+    if (e instanceof Refused) return send(e.body.code === "busy" ? 503 : 400, "application/json", JSON.stringify({ error: e.body }));
     console.error(e);
     return send(500, "application/json", JSON.stringify({ error: { code: "internal" } }));
   }
@@ -152,5 +173,7 @@ export const app = createServer(async (req, res) => {
 if (import.meta.main) {
   const port = Number(process.env.PORT ?? 4173);
   const host = process.env.HOST ?? "127.0.0.1";
+  // Num contêiner o processo é o PID 1, que ignora SIGTERM se ninguém o tratar.
+  process.on("SIGTERM", () => process.exit(0));
   app.listen(port, host, () => console.log(`abra http://localhost:${port}`));
 }

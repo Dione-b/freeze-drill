@@ -3,6 +3,7 @@ export const TEXT = {
   pt: {
     name: "Freeze Drill",
     otherLanguage: "English",
+    source: "Código-fonte (AGPL-3.0)",
     title: "E se o emissor congelar a garantia do seu pool?",
     lead: "Informe um pool de empréstimo da Blend na Stellar. O teste roda numa cópia e não mexe no pool original.",
     poolLabel: "Endereço do pool",
@@ -82,6 +83,7 @@ export const TEXT = {
       invalid_hash: "O código do relatório é inválido.",
       body_too_large: "O pedido é grande demais.",
       invalid_json: "O pedido está malformado.",
+      busy: "Há muitos testes rodando agora. Tente de novo em alguns segundos.",
       internal: "Algo falhou no servidor. Tente de novo.",
       unreadable_config: "O motor não entendeu a configuração deste pool.",
       unknown_schema: "O motor não conhece este formato de configuração.",
@@ -101,6 +103,7 @@ export const TEXT = {
   en: {
     name: "Freeze Drill",
     otherLanguage: "Português",
+    source: "Source code (AGPL-3.0)",
     title: "What if the issuer freezes your pool’s collateral?",
     lead: "Enter a Blend lending pool on Stellar. The test runs on a copy and never touches the original pool.",
     poolLabel: "Pool address",
@@ -180,6 +183,7 @@ export const TEXT = {
       invalid_hash: "The report code is not valid.",
       body_too_large: "The request is too large.",
       invalid_json: "The request is malformed.",
+      busy: "Too many tests are running right now. Try again in a few seconds.",
       internal: "Something failed on the server. Try again.",
       unreadable_config: "The engine could not read this pool’s settings.",
       unknown_schema: "The engine does not know this settings format.",

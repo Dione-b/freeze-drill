@@ -31,6 +31,13 @@ test("o exemplo gera um relatório reproduzível, sem usar a rede", async () => 
   assert.equal(report.configSha256, createHash("sha256").update(config).digest("hex"));
 });
 
+test("recusa simulações além do limite e volta a aceitar depois", async () => {
+  const body = await exampleRequest();
+  const statuses = await Promise.all(Array.from({ length: 12 }, async () => (await post(body)).status));
+  assert.deepEqual([...new Set(statuses)].sort(), [200, 503]);
+  assert.equal((await post(body)).status, 200);
+});
+
 test("recusa entradas inválidas com uma explicação", async () => {
   const good = await exampleRequest();
   const bad = [
