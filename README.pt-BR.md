@@ -30,6 +30,8 @@ Ele lê a configuração de um pool, cria uma cópia no seu computador e testa q
 
 O prejuízo cai primeiro no fundo de proteção do pool, chamado de *backstop*.
 
+O relatório do exemplo está [registrado na testnet](https://stellar.expert/explorer/testnet/tx/f15937cd75e75900750d3c8cb371532636c440f225d0c77641549565901c556c), no [contrato deste projeto](https://stellar.expert/explorer/testnet/contract/CCJ5SSGB3SCJVC2BU7ZCZ3OUJ2HCZAEKMXPBRNCS3OIZ4FLH3FWAPZ6N). Ao rodar o exemplo, a página encontra o registro pelo hash do relatório.
+
 **Para quem é:** quem administra um pool e quer saber o risco de um token antes de aceitá-lo como garantia.
 
 ## Use pela página
@@ -105,7 +107,7 @@ As contas de teste são criadas automaticamente. Cada pool serve para um só ata
 - Os valores e a queda de preço são hipóteses, não previsões.
 - Só funciona com pools da Blend v2 e tokens clássicos da Stellar.
 - O token já precisa estar cadastrado no pool.
-- O contrato que registra os relatórios foi testado, mas ainda não está na testnet.
+- O registro prova que um relatório não mudou, não que ele está certo.
 
 ## Pastas
 
