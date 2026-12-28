@@ -31,9 +31,17 @@ pub struct Scenario {
     /// `false` quando o emissor não tem o poder; os demais campos ficam vazios.
     pub applies: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub reason: Option<String>,
+    pub reason: Option<Skip>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub outcome: Option<Outcome>,
+}
+
+/// Poder que o emissor não tem.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Skip {
+    IssuerCannotFreeze,
+    BalanceCannotBeClawedBack,
 }
 
 #[derive(Serialize)]
@@ -117,12 +125,12 @@ fn apply(w: &World, plan: &Plan, event: Event) -> Result<(), String> {
 }
 
 pub fn run(plan: &Plan, event: Event) -> Scenario {
-    let skip = |reason: &str| Scenario { event, applies: false, reason: Some(reason.into()), outcome: None };
+    let skip = |reason| Scenario { event, applies: false, reason: Some(reason), outcome: None };
     match event {
         Event::FreezePool | Event::UnauthorizedLiquidator if !plan.powers.auth_revocable =>
-            return skip("o emissor não pode congelar saldos deste ativo"),
+            return skip(Skip::IssuerCannotFreeze),
         Event::ClawbackPool if !plan.powers.clawback_enabled =>
-            return skip("o saldo do pool neste ativo não permite confisco"),
+            return skip(Skip::BalanceCannotBeClawedBack),
         _ => {}
     }
 

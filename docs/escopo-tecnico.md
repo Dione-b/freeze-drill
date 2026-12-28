@@ -65,8 +65,8 @@ Consequência: quase não há exposição a confisco na Blend hoje. O produto ve
 |---|---|---|
 | 24/12 | Pool de teste ativo na testnet (**feito**) | um empréstimo sobre o RWA de teste confirma |
 | 25/12 | Motor com quatro cenários e JSON (**feito em 24/12**, com o leitor de poderes) | roda com a configuração de um pool real |
-| 26/12 | Registro on-chain | relatório registrado e conferido pelo hash |
-| 27/12 | Página do relatório | fluxo completo sem terminal |
+| 26/12 | Registro on-chain (**pronto em 24/12, testado só em rede local**) | relatório registrado e conferido pelo hash |
+| 27/12 | Página do relatório (**pronta em 24/12, roda localmente**) | fluxo completo sem terminal |
 | 28/12 | README, testes, CI, vídeo | outra máquina reproduz do zero |
 | 29/12 | Submissão pela manhã | folga até as 17h |
 

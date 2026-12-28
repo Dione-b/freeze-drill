@@ -5,7 +5,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::config::Pool;
-use crate::plan::{decimal, Options, Plan};
+use crate::plan::{decimal, Adjustment, Options, Plan};
 use crate::scenario::{self, Scenario, EVENTS};
 
 #[derive(Serialize)]
@@ -18,7 +18,7 @@ pub struct Report {
     pub subject: Subject,
     pub test: Test,
     pub scenarios: Vec<Scenario>,
-    pub limits: Vec<&'static str>,
+    pub limits: [Limit; 4],
 }
 
 #[derive(Serialize)]
@@ -51,15 +51,25 @@ pub struct Test {
     pub borrower_collateral: String,
     pub borrower_collateral_usd: String,
     pub initial_borrow: String,
-    pub adjustments: Vec<String>,
+    pub adjustments: Vec<Adjustment>,
 }
 
-const LIMITS: [&str; 4] = [
-    "Recria um pool novo com a configuração lida; não copia as posições reais dos usuários.",
-    "Recria só a garantia e o ativo emprestado; outras reservas do pool ficam de fora.",
-    "O tamanho das posições e a queda de preço são hipóteses do teste, não previsões.",
-    "Não simula o leilão em que o fundo de proteção paga a dívida ruim.",
-];
+const LIMITS: [Limit; 4] =
+    [Limit::FreshPool, Limit::TwoReservesOnly, Limit::HypotheticalSizes, Limit::NoBackstopAuction];
+
+/// O que o teste não cobre.
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Limit {
+    /// Recria um pool novo com a configuração lida; não copia as posições dos usuários.
+    FreshPool,
+    /// Recria só a garantia e o ativo emprestado.
+    TwoReservesOnly,
+    /// O tamanho das posições e a queda de preço são hipóteses, não previsões.
+    HypotheticalSizes,
+    /// Não simula o leilão em que o fundo de proteção paga a dívida ruim.
+    NoBackstopAuction,
+}
 
 pub fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
@@ -106,6 +116,6 @@ pub fn build(config_json: &str, options: &Options) -> Result<Report, String> {
             backstop_usd: decimal(pool.backstop_usdc),
         },
         scenarios,
-        limits: LIMITS.into(),
+        limits: LIMITS,
     })
 }

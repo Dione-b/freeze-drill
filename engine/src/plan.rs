@@ -1,4 +1,6 @@
 //! Traduz a configuração do pool nas posições que os quatro cenários usam.
+use serde::Serialize;
+
 use crate::config::{Config, Pool, Powers, Reserve};
 use crate::world::SCALAR_7;
 
@@ -9,6 +11,15 @@ pub struct Options {
     pub size_usd: u64,
     /// Fator de garantia proposto, com 7 casas. Sem ele, vale o do pool.
     pub c_factor: Option<u32>,
+}
+
+/// O que o motor mudou em relação ao pool lido.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Adjustment {
+    CollateralFactor { asset: String, pool: String, test: String },
+    ReserveEnabled { asset: String },
+    PoolActivated { status: u32 },
 }
 
 pub struct Plan {
@@ -27,8 +38,7 @@ pub struct Plan {
     pub initial_borrow: i128,
     /// Segundo empréstimo, tentado depois do evento.
     pub extra_borrow: i128,
-    /// O que o motor mudou em relação ao pool lido.
-    pub adjustments: Vec<String>,
+    pub adjustments: Vec<Adjustment>,
 }
 
 fn find<'a>(pool: &'a Pool, name: &str) -> Result<&'a Reserve, String> {
@@ -69,20 +79,21 @@ impl Plan {
         let mut collateral_config = collateral.config.clone();
         let mut debt_config = debt.config.clone();
         if let Some(c) = o.c_factor.filter(|c| *c != collateral_config.c_factor) {
-            adjustments.push(format!(
-                "fator de garantia de {}: {} no pool, {} no teste",
-                collateral.code, decimal(collateral_config.c_factor.into()), decimal(c.into()),
-            ));
+            adjustments.push(Adjustment::CollateralFactor {
+                asset: collateral.code.clone(),
+                pool: decimal(collateral_config.c_factor.into()),
+                test: decimal(c.into()),
+            });
             collateral_config.c_factor = c;
         }
         for (r, config) in [(collateral, &mut collateral_config), (debt, &mut debt_config)] {
             if !config.enabled {
-                adjustments.push(format!("{} está desativado no pool e foi ativado no teste", r.code));
+                adjustments.push(Adjustment::ReserveEnabled { asset: r.code.clone() });
                 config.enabled = true;
             }
         }
         if pool.status != 0 {
-            adjustments.push(format!("o pool está com status {}; o teste usa um pool ativo", pool.status));
+            adjustments.push(Adjustment::PoolActivated { status: pool.status });
         }
         if collateral_config.c_factor == 0 {
             return Err(format!("{} não vale como garantia neste pool (fator 0). Para testar uma listagem, use --c-factor 0.75", collateral.code));

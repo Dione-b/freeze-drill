@@ -8,6 +8,7 @@
     "stack": "node src/stack.ts",
     "pool": "node src/pool.ts",
     "drill": "node src/drill.ts",
+    "register": "node src/register.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": { "@stellar/stellar-sdk": "17.5.0" },

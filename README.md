@@ -30,9 +30,20 @@ O prejuízo cai primeiro no fundo de proteção do pool, chamado de *backstop*.
 
 **Para quem é:** quem administra um pool e quer saber o risco de um token antes de aceitá-lo como garantia.
 
-## Teste em um comando
+## Use pela página
 
-Você precisa do [Rust](https://rustup.rs). O exemplo já vem no repositório:
+Você precisa do [Rust](https://rustup.rs) e do [Node.js](https://nodejs.org) 22.18 ou mais novo.
+
+```bash
+cd web
+npm start
+```
+
+Abra http://localhost:4173 e clique em **Usar um exemplo**, ou cole o endereço de um pool. A página está em português e inglês. A primeira execução demora mais, porque compila o motor.
+
+## Use pelo terminal
+
+O exemplo já vem no repositório:
 
 ```bash
 cd engine
@@ -48,9 +59,9 @@ A primeira execução demora mais, porque baixa e compila as dependências. O re
 | `liquidator_cannot_exit` | quem comprou a garantia não conseguiu sacá-la por inteiro |
 | `bad_debt` | sobrou dívida que ninguém pagou |
 
-## Teste um pool real
+### Um pool real
 
-Você também precisa do [Node.js](https://nodejs.org) 22.18 ou mais novo. Este passo só lê dados públicos: não envia transações nem pede chaves.
+Este passo só lê dados públicos: não envia transações nem pede chaves.
 
 ```bash
 # 1. Leia o pool
@@ -84,7 +95,7 @@ As contas de teste são criadas automaticamente. Cada pool serve para um só ata
 - O teste usa uma cópia nova do pool, não as posições reais dos usuários.
 - Os valores e a queda de preço são hipóteses, não previsões.
 - Só funciona com pools da Blend v2 e tokens clássicos da Stellar.
-- Ainda não há página web nem registro dos relatórios na blockchain.
+- A página roda só no seu computador. O contrato que registra os relatórios está pronto, mas ainda não foi publicado na testnet.
 
 ## Pastas
 
@@ -92,11 +103,30 @@ As contas de teste são criadas automaticamente. Cada pool serve para um só ata
 |---|---|
 | `reader/` | lê a configuração de um pool |
 | `engine/` | faz a simulação e gera o relatório |
-| `testnet/` | repete o ataque na testnet |
+| `web/` | página para usar o teste |
+| `registry/` | contrato que registra o hash de cada relatório, para provar que ele não mudou |
+| `testnet/` | repete o ataque na testnet e registra relatórios |
 | `spike/` | primeiros experimentos |
 | `docs/` | detalhes técnicos |
 
-Para rodar os testes automáticos: `cd engine && cargo test`.
+## Testes automáticos
+
+```bash
+(cd engine && cargo test)     # simulação
+(cd registry && cargo test)   # contrato
+(cd web && npm install && npm test)   # página; rode `npm start` antes, para compilar o motor
+```
+
+Para testar o registro sem publicar nada, use uma rede Stellar local, com Docker:
+
+```bash
+docker run --rm -d -p 127.0.0.1:8000:8000 stellar/quickstart:testing --local --enable rpc,horizon --limits unlimited
+(cd registry && stellar contract build)
+(cd engine && cargo run -- configs/testnet-rwa.json --asset RWATEST > ../relatorio.json)
+cd testnet && STELLAR_NETWORK=local npm run register -- ../relatorio.json
+```
+
+Ao reiniciar a rede local, apague `testnet/deployments/local.json`: os contratos anteriores não existem mais.
 
 ## Licença
 

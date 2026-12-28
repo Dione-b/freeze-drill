@@ -5,10 +5,15 @@ import {
   contract, hash, rpc, xdr,
 } from "@stellar/stellar-sdk";
 
-export const RPC_URL = "https://soroban-testnet.stellar.org";
-export const PASSPHRASE = Networks.TESTNET;
-export const server = new rpc.Server(RPC_URL);
-export const horizon = new Horizon.Server("https://horizon-testnet.stellar.org");
+/** `STELLAR_NETWORK=local` usa a rede do Docker (`stellar container start local`), sem publicar nada. */
+const LOCAL = process.env.STELLAR_NETWORK === "local";
+const NETWORK = LOCAL ? "local" : "testnet";
+export const RPC_URL = LOCAL ? "http://localhost:8000/rpc" : "https://soroban-testnet.stellar.org";
+export const PASSPHRASE = LOCAL ? Networks.STANDALONE : Networks.TESTNET;
+export const server = new rpc.Server(RPC_URL, { allowHttp: LOCAL });
+export const horizon = new Horizon.Server(
+  LOCAL ? "http://localhost:8000" : "https://horizon-testnet.stellar.org", { allowHttp: LOCAL },
+);
 
 /** Unidade de 7 casas decimais usada pelos ativos clássicos. */
 export const units = (n: number): bigint => BigInt(Math.round(n * 1e7));
@@ -18,8 +23,8 @@ export type Role = (typeof ROLES)[number];
 export type Accounts = Record<Role, Keypair>;
 
 const root = new URL("../", import.meta.url);
-const KEYS_FILE = new URL(".keys/testnet.json", root);
-const DEPLOY_FILE = new URL("deployments/testnet.json", root);
+const KEYS_FILE = new URL(`.keys/${NETWORK}.json`, root);
+const DEPLOY_FILE = new URL(`deployments/${NETWORK}.json`, root);
 
 export async function loadAccounts(): Promise<Accounts> {
   const secrets: Partial<Record<Role, string>> =
@@ -36,15 +41,18 @@ export async function loadAccounts(): Promise<Accounts> {
 
 async function fundIfMissing(id: string): Promise<void> {
   try {
-    await horizon.loadAccount(id);
-  } catch {
+    await server.getAccount(id);
+  } catch (e) {
+    if (!/not found/i.test(String(e))) throw e; // rede fora do ar não é conta inexistente
     await horizon.friendbot(id).call();
   }
 }
 
 export interface Deployment {
-  network: "testnet";
+  network: "testnet" | "local";
   contracts: Record<string, string>;
+  /** Conta que assina os relatórios no contrato de registro. */
+  registryAuthor?: string;
   wasm: Record<string, string>;
   pools: PoolRecord[];
 }
@@ -55,7 +63,7 @@ export interface PoolRecord {
 }
 
 export function readDeployment(): Deployment {
-  if (!existsSync(DEPLOY_FILE)) return { network: "testnet", contracts: {}, wasm: {}, pools: [] };
+  if (!existsSync(DEPLOY_FILE)) return { network: NETWORK, contracts: {}, wasm: {}, pools: [] };
   return JSON.parse(readFileSync(DEPLOY_FILE, "utf8")) as Deployment;
 }
 export function writeDeployment(d: Deployment): void {
@@ -64,6 +72,7 @@ export function writeDeployment(d: Deployment): void {
 
 const clientOptions = (signer: Keypair) => ({
   rpcUrl: RPC_URL,
+  allowHttp: LOCAL,
   networkPassphrase: PASSPHRASE,
   publicKey: signer.publicKey(),
   ...contract.basicNodeSigner(signer, PASSPHRASE),
@@ -119,6 +128,24 @@ export function futureContractId(deployer: string, salt: Buffer): string {
   return Address.contract(hash(preimage.toXDR())).toString();
 }
 
+/** Envia uma única operação de contrato assinada por `source`. */
+async function sendContractOp(source: Keypair, op: xdr.Operation, what: string): Promise<void> {
+  const account = await server.getAccount(source.publicKey());
+  const tx = new TransactionBuilder(account, { fee: "1000000", networkPassphrase: PASSPHRASE })
+    .addOperation(op).setTimeout(60).build();
+  const ready = await server.prepareTransaction(tx);
+  ready.sign(source);
+  const sent = await server.sendTransaction(ready);
+  const done = await server.pollTransaction(sent.hash, { attempts: 30 });
+  if (done.status !== "SUCCESS") throw new Error(`${what}: ${done.status}`);
+}
+
+/** Envia o wasm à rede e devolve o hash. */
+export async function uploadWasm(source: Keypair, wasm: Buffer): Promise<string> {
+  await sendContractOp(source, Operation.uploadContractWasm({ wasm }), "envio do wasm");
+  return Buffer.from(hash(wasm)).toString("hex");
+}
+
 export async function classic(
   source: Keypair, ops: xdr.Operation[], cosigners: Keypair[] = [],
 ): Promise<string> {
@@ -139,15 +166,9 @@ export async function deploySac(source: Keypair, asset: Asset): Promise<string> 
     await server.getContractData(id, xdr.ScVal.scvLedgerKeyContractInstance());
     return id;
   } catch {
-    const account = await server.getAccount(source.publicKey());
-    const tx = new TransactionBuilder(account, { fee: "1000000", networkPassphrase: PASSPHRASE })
-      .addOperation(Operation.createStellarAssetContract({ asset }))
-      .setTimeout(60).build();
-    const ready = await server.prepareTransaction(tx);
-    ready.sign(source);
-    const sent = await server.sendTransaction(ready);
-    const done = await server.pollTransaction(sent.hash, { attempts: 30 });
-    if (done.status !== "SUCCESS") throw new Error(`SAC de ${asset.getCode()}: ${done.status}`);
+    await sendContractOp(
+      source, Operation.createStellarAssetContract({ asset }), `SAC de ${asset.getCode()}`,
+    );
     return id;
   }
 }
