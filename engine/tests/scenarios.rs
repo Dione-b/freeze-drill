@@ -1,8 +1,9 @@
 //! Congela o comportamento da Blend v2 que o produto denuncia, na configuração do pool da testnet.
 use simulado_engine::{
     plan::Options,
+    refusal::Refusal,
     report::{build, sha256, Report},
-    scenario::{Event, Failure, Outcome},
+    scenario::{Event, Failure, Outcome, Skip},
 };
 
 const TESTNET: &str = include_str!("../configs/testnet-rwa.json");
@@ -86,8 +87,10 @@ fn issuer_without_powers_skips_the_scenarios() {
         r["powers"] = serde_json::json!({"authRequired": false, "authRevocable": false, "clawbackEnabled": false});
         r["poolBalance"]["clawback"] = false.into();
     });
-    let applies: Vec<_> = build(&json, &options()).unwrap().scenarios.iter().map(|s| s.applies).collect();
-    assert_eq!(applies, [true, false, false, false]);
+    let reasons: Vec<_> = build(&json, &options()).unwrap().scenarios.iter().map(|s| s.reason).collect();
+    assert_eq!(reasons, [
+        None, Some(Skip::IssuerCannotFreeze), Some(Skip::BalanceCannotBeClawedBack), Some(Skip::AnyoneCanHold),
+    ]);
 }
 
 #[test]
@@ -107,6 +110,22 @@ fn asset_that_requires_authorization_runs_every_scenario() {
     assert_eq!(outcome(&r, Event::Control).failures, []);
 }
 
+/// Sem poder de revogar, o emissor ainda decide quem recebe o ativo.
+#[test]
+fn liquidator_never_approved_cannot_exit() {
+    let json = edited(|r| {
+        r["powers"] = serde_json::json!({"authRequired": true, "authRevocable": false, "clawbackEnabled": false});
+        r["poolBalance"]["clawback"] = false.into();
+    });
+    let r = build(&json, &options()).unwrap();
+    assert_eq!(outcome(&r, Event::Control).failures, []);
+    let o = outcome(&r, Event::UnauthorizedLiquidator);
+    assert_eq!(o.failures, [Failure::LiquidatorCannotExit, Failure::BadDebt]);
+    assert_eq!(o.trusting_liquidator.withdraw_error.as_deref(), Some("Error(Contract, #11)"));
+    let skipped: Vec<_> = r.scenarios.iter().filter_map(|s| s.reason).collect();
+    assert_eq!(skipped, [Skip::IssuerCannotFreeze, Skip::BalanceCannotBeClawedBack]);
+}
+
 #[test]
 fn same_input_gives_the_same_bytes() {
     let json = || serde_json::to_string(&build(TESTNET, &options()).unwrap()).unwrap();
@@ -117,14 +136,14 @@ fn same_input_gives_the_same_bytes() {
 fn refuses_what_it_cannot_simulate() {
     let refusal = |json: &str, o: Options| build(json, &o).err().expect("devia recusar");
     let zero = edited(|r| r["config"]["c_factor"] = 0.into());
-    assert!(refusal(&zero, options()).contains("--c-factor"));
+    assert_eq!(refusal(&zero, options()), Refusal::NotCollateral { asset: "RWATEST".into() });
     assert!(build(&zero, &Options { c_factor: Some(7_500_000), ..options() }).is_ok());
     let capped = edited(|r| r["config"]["supply_cap"] = "10000000".into());
-    assert!(refusal(&capped, options()).contains("teto"));
+    assert!(matches!(refusal(&capped, options()), Refusal::AboveSupplyCap { .. }));
     let unpriced = edited(|r| r["price"] = serde_json::Value::Null);
-    assert!(refusal(&unpriced, options()).contains("preço"));
-    assert!(refusal(TESTNET, Options { asset: "NADA".into(), ..options() }).contains("opções"));
-    assert!(refusal(TESTNET, Options { debt: "RWATEST".into(), ..options() }).contains("diferentes"));
+    assert_eq!(refusal(&unpriced, options()), Refusal::NoPrice { asset: "RWATEST".into() });
+    assert!(matches!(refusal(TESTNET, Options { asset: "NADA".into(), ..options() }), Refusal::AssetNotInPool { .. }));
+    assert_eq!(refusal(TESTNET, Options { debt: "RWATEST".into(), ..options() }), Refusal::SameAsset);
 }
 
 /// A regra do protocolo em que o teste acima se apoia.

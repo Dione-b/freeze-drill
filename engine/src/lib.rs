@@ -2,6 +2,7 @@
 //! acontece quando o emissor da garantia congela, confisca ou nega autorização.
 pub mod config;
 pub mod plan;
+pub mod refusal;
 pub mod report;
 pub mod scenario;
 pub mod world;

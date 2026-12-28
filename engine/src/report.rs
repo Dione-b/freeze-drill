@@ -6,6 +6,7 @@ use sha2::{Digest, Sha256};
 
 use crate::config::Pool;
 use crate::plan::{decimal, Adjustment, Options, Plan};
+use crate::refusal::Refusal;
 use crate::scenario::{self, Scenario, EVENTS};
 
 #[derive(Serialize)]
@@ -75,14 +76,14 @@ pub fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-pub fn build(config_json: &str, options: &Options) -> Result<Report, String> {
-    let pool: Pool = serde_json::from_str(config_json).map_err(|e| format!("configuração inválida: {e}"))?;
+pub fn build(config_json: &str, options: &Options) -> Result<Report, Refusal> {
+    let pool: Pool = serde_json::from_str(config_json).map_err(|e| Refusal::UnreadableConfig { detail: e.to_string() })?;
     let (plan, reserves) = Plan::new(&pool, options)?;
     // Cada cenário tem seu próprio ambiente, então podem rodar ao mesmo tempo.
     let scenarios = std::thread::scope(|s| {
         let plan = &plan;
         let running: Vec<_> = EVENTS.map(|event| s.spawn(move || scenario::run(plan, event))).into();
-        running.into_iter().map(|t| t.join().map_err(|_| "um cenário parou no meio; veja a mensagem acima".to_string()))
+        running.into_iter().map(|t| t.join().map_err(|_| Refusal::ScenarioStopped))
             .collect::<Result<Vec<_>, _>>()
     })?;
     let engine_wasm = sha256(POOL_WASM);
