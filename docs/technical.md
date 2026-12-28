@@ -70,7 +70,7 @@ Exposure to clawback in Blend is therefore small today. Freeze Drill is meant fo
 
 ## The registry contract
 
-`registry/` stores the SHA-256 of a report with its pool, token, engine version and settings hash.
+`registry/` stores the SHA-256 of a report with its pool, token, engine version and settings hash. It is on testnet at [`CCJ5SS…PZ6N`](https://stellar.expert/explorer/testnet/contract/CCJ5SSGB3SCJVC2BU7ZCZ3OUJ2HCZAEKMXPBRNCS3OIZ4FLH3FWAPZ6N), with the example report [registered on 2026-12-28](https://stellar.expert/explorer/testnet/tx/f15937cd75e75900750d3c8cb371532636c440f225d0c77641549565901c556c).
 
 - **It proves** that an author published exactly that file, and when. It does not say that the report is right.
 - **No owner and no upgrades.** A record cannot be overwritten.

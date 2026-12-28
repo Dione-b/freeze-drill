@@ -56,12 +56,15 @@ Open http://localhost:4173 and click **Use an example**, or paste a pool address
 
 | Contract | Address |
 |---|---|
+| **Report registry, written for this project** | [`CCJ5SS…PZ6N`](https://stellar.expert/explorer/testnet/contract/CCJ5SSGB3SCJVC2BU7ZCZ3OUJ2HCZAEKMXPBRNCS3OIZ4FLH3FWAPZ6N) |
 | Lending pool (Blend v2) | [`CBRJXE…ZZKY`](https://stellar.expert/explorer/testnet/contract/CBRJXE6R3OTODQRTYVRTB47YVBTDLTKJDFAIYCU4XB7JYLYHJ7NZZZKY) |
 | Test RWA token, which its issuer can freeze and claw back | [`CDUXVM…CCBV`](https://stellar.expert/explorer/testnet/contract/CDUXVMBYRVYXMCIVUV6JFEMODKYX4AZW4IZDXL5INRMM4NVB76G3CCBV) |
 | Test USDC | [`CBTZKQ…HIBQ`](https://stellar.expert/explorer/testnet/contract/CBTZKQGLTMJRRRNEMOEHVTCHADQCPEBP2UWWQLXQ3BBS7VCQLZUSHIBQ) |
 | Price oracle | [`CBBLRT…5WYT`](https://stellar.expert/explorer/testnet/contract/CBBLRTLTZVNLHVWEVMUAZIK3KIWGJFH2KL6RUEH7CNBV3AHI4LUR5WYT) |
 | Backstop | [`CB34YE…V2B3`](https://stellar.expert/explorer/testnet/contract/CB34YEI6IKCJTCHVWLV7QKAYSWKV7CLJRBDASY26IKIQMWCBNO5KV2B3) |
 | Pool factory | [`CAVUHI…KFDS`](https://stellar.expert/explorer/testnet/contract/CAVUHI4QA7WWG6BRVEKR3XVYTVG3Q6PXJSYR6EGDOFNVGT46QF75KFDS) |
+
+The report for the built-in example is registered there: [contract deployed](https://stellar.expert/explorer/testnet/tx/6019edf6841988f3d54e64b428a4145d3f7c96ad6dc01ff230ca6a2e789cec19), [report registered](https://stellar.expert/explorer/testnet/tx/f15937cd75e75900750d3c8cb371532636c440f225d0c77641549565901c556c). Run the example on the page, and it finds the record by the report's SHA-256, `82bb26d8…2701`. The contract's wasm hash, `e804730c…a160`, is the one CI prints when it builds `registry/`.
 
 The drill, in order:
 
@@ -75,7 +78,7 @@ The drill, in order:
 | Issuer claws back 200,000 tokens | [accepted](https://stellar.expert/explorer/testnet/tx/2047fd65304ee512f5ae74b70aa02dc9b7417ae2dbf223545c812d3141a39af4) |
 | Borrower takes another loan | [accepted](https://stellar.expert/explorer/testnet/tx/006c04c5a717da23d268f00485bf18ed17aa589a58b3783d2d6b23a11e82da34): this is the flaw |
 
-**On testnet:** the freeze, the clawback and the loans that should have been refused. **Simulated only:** the liquidation and the resulting losses.
+**On testnet:** the freeze, the clawback, the loans that should have been refused, and the registered report. **Simulated only:** the liquidation and the resulting losses.
 
 ## How it fits together
 
@@ -148,7 +151,7 @@ Test accounts are created automatically. A clawback cannot be undone, so each po
 - The amounts and the price drop are assumptions, not forecasts.
 - It only covers Blend v2 pools and classic Stellar tokens.
 - The token must already be listed in the pool.
-- The registry contract is tested, but not on testnet yet.
+- The registry proves that a report has not changed, not that it is right.
 
 ## Tests
 
