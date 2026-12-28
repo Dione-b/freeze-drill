@@ -42,6 +42,8 @@ pub struct Scenario {
 pub enum Skip {
     IssuerCannotFreeze,
     BalanceCannotBeClawedBack,
+    /// O emissor não exige autorização nem pode retirá-la.
+    AnyoneCanHold,
 }
 
 #[derive(Serialize)]
@@ -114,6 +116,8 @@ pub enum Failure {
 fn apply(w: &World, plan: &Plan, event: Event) -> Result<(), String> {
     let done = match event {
         Event::Control => return Ok(()),
+        // Quando o emissor exige autorização, este liquidante nunca a recebeu; ver `World::new`.
+        Event::UnauthorizedLiquidator if plan.powers.auth_required => return Ok(()),
         Event::FreezePool => w.issuer().try_set_authorized(&w.pool.address, &false),
         Event::UnauthorizedLiquidator => w.issuer().try_set_authorized(&w.liquidator, &false),
         Event::ClawbackPool => w.issuer().try_clawback(&w.pool.address, &plan.borrower_collateral),
@@ -127,8 +131,9 @@ fn apply(w: &World, plan: &Plan, event: Event) -> Result<(), String> {
 pub fn run(plan: &Plan, event: Event) -> Scenario {
     let skip = |reason| Scenario { event, applies: false, reason: Some(reason), outcome: None };
     match event {
-        Event::FreezePool | Event::UnauthorizedLiquidator if !plan.powers.auth_revocable =>
-            return skip(Skip::IssuerCannotFreeze),
+        Event::FreezePool if !plan.powers.auth_revocable => return skip(Skip::IssuerCannotFreeze),
+        Event::UnauthorizedLiquidator if !plan.powers.auth_revocable && !plan.powers.auth_required =>
+            return skip(Skip::AnyoneCanHold),
         Event::ClawbackPool if !plan.powers.clawback_enabled =>
             return skip(Skip::BalanceCannotBeClawedBack),
         _ => {}
@@ -160,7 +165,7 @@ pub fn run(plan: &Plan, event: Event) -> Scenario {
 }
 
 fn play(plan: &Plan, event: Event, bidder: Bidder) -> (Books, Attempt, Liquidation) {
-    let w = World::new(plan);
+    let w = World::new(plan, event != Event::UnauthorizedLiquidator);
     apply(&w, plan, event).expect("o emissor tem o poder, então o evento precisa passar");
 
     let (expected, real) = (w.expected_balance(&w.collateral), w.balance(&w.collateral, &w.pool.address));

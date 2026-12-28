@@ -21,9 +21,38 @@ const FILES: Record<string, [string, string]> = {
 const CACHE_MS = 10 * 60_000;
 const MAX_CACHED = 50;
 const MAX_BODY = 4_096;
+/** Quantas simulações, e quantas leituras da rede, rodam ao mesmo tempo. */
+const MAX_RUNNING = 4;
 
-/** Erro que o usuário pode corrigir. */
-class BadRequest extends Error {}
+/** Códigos de erro da API. O texto de cada um, e o das recusas do motor, está em `public/text.js`. */
+export const ERROR_CODES = [
+  "invalid_network", "invalid_pool", "unreadable_pool", "invalid_asset", "invalid_size", "invalid_factor",
+  "invalid_hash", "body_too_large", "invalid_json", "busy", "internal",
+] as const;
+interface ErrorBody { code: string; [value: string]: unknown }
+
+/** Pedido recusado. O corpo leva um código, e a página escolhe o texto na língua da pessoa. */
+class Refused extends Error {
+  readonly body: ErrorBody;
+  constructor(body: ErrorBody) { super(body.code); this.body = body; }
+}
+const refuse = (code: (typeof ERROR_CODES)[number]) => new Refused({ code });
+
+/** Recusa trabalho novo quando já há `MAX_RUNNING` em andamento, em vez de sobrecarregar a máquina. */
+function limiter() {
+  let running = 0;
+  return async <T>(work: () => Promise<T>): Promise<T> => {
+    if (running >= MAX_RUNNING) throw refuse("busy");
+    running++;
+    try {
+      return await work();
+    } finally {
+      running--;
+    }
+  };
+}
+const reading = limiter();
+const simulating = limiter();
 
 // A simulação usa exatamente a configuração que a pessoa viu na tela.
 const configs = new Map<string, { json: string; expires: number }>();
@@ -33,18 +62,18 @@ function remember(network: string, pool: string, json: string): void {
 }
 
 function poolId(network: unknown, pool: unknown): { network: "mainnet" | "testnet"; pool: string } {
-  if (network !== "mainnet" && network !== "testnet") throw new BadRequest("rede inválida");
-  if (typeof pool !== "string" || !/^C[A-Z2-7]{55}$/.test(pool)) throw new BadRequest("endereço de pool inválido");
+  if (network !== "mainnet" && network !== "testnet") throw refuse("invalid_network");
+  if (typeof pool !== "string" || !/^C[A-Z2-7]{55}$/.test(pool)) throw refuse("invalid_pool");
   return { network, pool };
 }
 
 async function config(network: "mainnet" | "testnet", pool: string): Promise<string> {
   const cached = configs.get(`${network}:${pool}`);
   if (cached && cached.expires > Date.now()) return cached.json;
-  const json = await readPool(connect(network), pool).catch((e) => {
+  const json = await reading(() => readPool(connect(network), pool).catch((e) => {
     console.error(e);
-    throw new BadRequest("não foi possível ler este endereço como um pool Blend v2");
-  });
+    throw refuse("unreadable_pool");
+  }));
   remember(network, pool, json);
   return json;
 }
@@ -59,9 +88,9 @@ async function example(): Promise<string> {
 async function simulate(body: Record<string, unknown>): Promise<string> {
   const { network, pool } = poolId(body.network, body.pool);
   const { asset, debt, sizeUsd, cFactor } = body;
-  if (![asset, debt].every((id) => typeof id === "string" && /^C[A-Z2-7]{55}$/.test(id))) throw new BadRequest("ativo inválido");
-  if (!Number.isInteger(sizeUsd) || (sizeUsd as number) < 100 || (sizeUsd as number) > 1e9) throw new BadRequest("valor inválido");
-  if (typeof cFactor !== "number" || !(cFactor > 0 && cFactor <= 1)) throw new BadRequest("fator inválido");
+  if (![asset, debt].every((id) => typeof id === "string" && /^C[A-Z2-7]{55}$/.test(id))) throw refuse("invalid_asset");
+  if (!Number.isInteger(sizeUsd) || (sizeUsd as number) < 100 || (sizeUsd as number) > 1e9) throw refuse("invalid_size");
+  if (typeof cFactor !== "number" || !(cFactor > 0 && cFactor <= 1)) throw refuse("invalid_factor");
   const json = await config(network, pool);
   const dir = await mkdtemp(join(tmpdir(), "simulado-"));
   try {
@@ -69,12 +98,12 @@ async function simulate(body: Record<string, unknown>): Promise<string> {
     await writeFile(file, json);
     const { stdout } = await promisify(execFile)(ENGINE, [
       file, "--asset", asset as string, "--debt", debt as string,
-      "--size-usd", String(sizeUsd), "--c-factor", String(cFactor),
+      "--size-usd", String(sizeUsd), "--c-factor", String(cFactor), "--json-errors",
     ], { timeout: 30_000 });
     return stdout;
   } catch (e) {
-    const message = String((e as { stderr?: string }).stderr ?? "").match(/^erro: (.+)$/m)?.[1];
-    if (message) throw new BadRequest(message);
+    const refusal = String((e as { stderr?: string }).stderr ?? "").match(/^\{"code":.+\}$/m)?.[0];
+    if (refusal) throw new Refused(JSON.parse(refusal) as ErrorBody);
     throw e;
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -83,7 +112,7 @@ async function simulate(body: Record<string, unknown>): Promise<string> {
 
 /** Procura o hash no contrato publicado pelo autor deste repositório. */
 async function record(hash: string | null): Promise<string> {
-  if (!hash || !/^[0-9a-f]{64}$/.test(hash)) throw new BadRequest("hash inválido");
+  if (!hash || !/^[0-9a-f]{64}$/.test(hash)) throw refuse("invalid_hash");
   const { contracts, registryAuthor } = JSON.parse(
     await readFile(here("../testnet/deployments/testnet.json"), "utf8"),
   ) as { contracts: Record<string, string>; registryAuthor?: string };
@@ -96,13 +125,13 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> 
   let text = "";
   for await (const chunk of req) {
     text += chunk;
-    if (text.length > MAX_BODY) throw new BadRequest("pedido grande demais");
+    if (text.length > MAX_BODY) throw refuse("body_too_large");
   }
   try {
     const body: unknown = JSON.parse(text);
     if (typeof body === "object" && body !== null) return body as Record<string, unknown>;
   } catch { /* cai no erro abaixo */ }
-  throw new BadRequest("JSON inválido");
+  throw refuse("invalid_json");
 }
 
 async function route(req: IncomingMessage, url: URL): Promise<string | null> {
@@ -114,7 +143,10 @@ async function route(req: IncomingMessage, url: URL): Promise<string | null> {
       return config(network, pool);
     }
     case "GET /api/record": return record(q.get("hash"));
-    case "POST /api/simulate": return simulate(await readBody(req));
+    case "POST /api/simulate": {
+      const body = await readBody(req);
+      return simulating(() => simulate(body));
+    }
     default: return null;
   }
 }
@@ -132,14 +164,16 @@ export const app = createServer(async (req, res) => {
     const json = await route(req, url);
     return json === null ? send(404, "text/plain", "não encontrado") : send(200, "application/json", json);
   } catch (e) {
-    if (e instanceof BadRequest) return send(400, "application/json", JSON.stringify({ error: e.message }));
+    if (e instanceof Refused) return send(e.body.code === "busy" ? 503 : 400, "application/json", JSON.stringify({ error: e.body }));
     console.error(e);
-    return send(500, "application/json", JSON.stringify({ error: "falha interna; veja o terminal do servidor" }));
+    return send(500, "application/json", JSON.stringify({ error: { code: "internal" } }));
   }
 });
 
 if (import.meta.main) {
   const port = Number(process.env.PORT ?? 4173);
   const host = process.env.HOST ?? "127.0.0.1";
+  // Num contêiner o processo é o PID 1, que ignora SIGTERM se ninguém o tratar.
+  process.on("SIGTERM", () => process.exit(0));
   app.listen(port, host, () => console.log(`abra http://localhost:${port}`));
 }

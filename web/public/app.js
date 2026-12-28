@@ -6,6 +6,13 @@ let t = TEXT[lang];
 let pool = null;    // configuração lida
 let report = null;  // { data, bytes, hash, record }
 
+/** Texto de um erro da API, na língua atual. */
+function errorText(e) {
+  const text = t.errors[e?.code] ?? t.errors.internal;
+  if (typeof text === "string") return text;
+  return text({ ...e, amount: number(e.amount), cap: number(e.cap) });
+}
+
 /** Cria um elemento. Texto vindo da rede entra sempre como texto, nunca como HTML. */
 function el(tag, props = {}, ...children) {
   const { data, ...rest } = props;
@@ -32,7 +39,10 @@ async function request(url, options) {
   } catch {
     throw new Error(t.offline);
   }
-  if (!response.ok) throw new Error((await response.json()).error);
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));  // um proxy pode responder com HTML
+    throw new Error(errorText(body.error));
+  }
   return response;
 }
 
@@ -72,7 +82,7 @@ function renderAssets() {
   box.hidden = !pool;
   if (!pool) return;
   const factorOf = (r) => r.config.c_factor / 1e7;
-  const testable = pool.reserves.filter((r) => r.powers && (r.powers.authRevocable || r.powers.clawbackEnabled || r.poolBalance?.clawback));
+  const testable = pool.reserves.filter((r) => r.powers && (r.powers.authRequired || r.powers.authRevocable || r.powers.clawbackEnabled || r.poolBalance?.clawback));
   // Começa pelo caso mais grave: confiscável e já aceito como garantia.
   const first = [...testable].sort((a, b) =>
     (Number(b.poolBalance?.clawback ?? false) - Number(a.poolBalance?.clawback ?? false)) || factorOf(b) - factorOf(a))[0];
@@ -87,12 +97,13 @@ function renderAssets() {
       : r.code),
     el("td", {}, factorOf(r) ? percent(factorOf(r)) : t.no),
     el("td", {}, r.powers ? (r.powers.authRevocable ? t.yes : t.no) : t.noIssuer),
-    el("td", {}, r.powers ? clawback(r) : t.noIssuer)));
+    el("td", {}, r.powers ? clawback(r) : t.noIssuer),
+    el("td", {}, r.powers ? (r.powers.authRequired ? t.yes : t.no) : t.noIssuer)));
 
   box.replaceChildren(
     el("h2", {}, t.assetsTitle(pool.name)),
     el("p", { className: "note" }, first ? t.assetsHelp : t.noAsset),
-    table([t.colAsset, t.colFactor, t.colFreeze, t.colClawback], rows));
+    table([t.colAsset, t.colFactor, t.colFreeze, t.colClawback, t.colApproval], rows));
   if (!first) return;
 
   const factor = el("input", { id: "factor", type: "number", min: 1, max: 100, step: "any", required: true });

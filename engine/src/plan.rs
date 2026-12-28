@@ -2,6 +2,7 @@
 use serde::Serialize;
 
 use crate::config::{Config, Pool, Powers, Reserve};
+use crate::refusal::Refusal;
 use crate::world::SCALAR_7;
 
 pub struct Options {
@@ -41,37 +42,37 @@ pub struct Plan {
     pub adjustments: Vec<Adjustment>,
 }
 
-fn find<'a>(pool: &'a Pool, name: &str) -> Result<&'a Reserve, String> {
+fn find<'a>(pool: &'a Pool, name: &str) -> Result<&'a Reserve, Refusal> {
     let mut found = pool.reserves.iter().filter(|r| r.code == name || r.asset == name);
     match (found.next(), found.next()) {
         (Some(r), None) => Ok(r),
-        (Some(_), Some(_)) => Err(format!("há mais de um {name} no pool; use o endereço")),
+        (Some(_), Some(_)) => Err(Refusal::AmbiguousAsset { asset: name.into() }),
         _ => {
             let codes: Vec<_> = pool.reserves.iter().map(|r| r.code.as_str()).collect();
-            Err(format!("{name} não está no pool; opções: {}", codes.join(", ")))
+            Err(Refusal::AssetNotInPool { asset: name.into(), options: codes.join(", ") })
         }
     }
 }
 
-fn price(r: &Reserve) -> Result<i128, String> {
-    r.price.filter(|p| *p > 0).ok_or(format!("o oráculo do pool não tem preço para {}", r.code))
+fn price(r: &Reserve) -> Result<i128, Refusal> {
+    r.price.filter(|p| *p > 0).ok_or_else(|| Refusal::NoPrice { asset: r.code.clone() })
 }
 
 impl Plan {
-    pub fn new<'a>(pool: &'a Pool, o: &Options) -> Result<(Plan, Reserves<'a>), String> {
+    pub fn new<'a>(pool: &'a Pool, o: &Options) -> Result<(Plan, Reserves<'a>), Refusal> {
         if pool.schema != 1 {
-            return Err(format!("formato de configuração {} desconhecido", pool.schema));
+            return Err(Refusal::UnknownSchema { schema: pool.schema });
         }
         let (collateral, debt) = (find(pool, &o.asset)?, find(pool, &o.debt)?);
         if std::ptr::eq(collateral, debt) {
-            return Err("a garantia e o ativo emprestado precisam ser diferentes".into());
+            return Err(Refusal::SameAsset);
         }
         if collateral.powers.is_none() {
-            return Err(format!("{} não tem emissor clássico, então não há congelamento nem confisco a simular", collateral.code));
+            return Err(Refusal::NoClassicIssuer { asset: collateral.code.clone() });
         }
         for r in [collateral, debt] {
             if r.config.decimals != 7 {
-                return Err(format!("{} tem {} casas decimais; o motor só cobre ativos clássicos, com 7", r.code, r.config.decimals));
+                return Err(Refusal::UnsupportedDecimals { asset: r.code.clone(), decimals: r.config.decimals });
             }
         }
 
@@ -96,15 +97,15 @@ impl Plan {
             adjustments.push(Adjustment::PoolActivated { status: pool.status });
         }
         if collateral_config.c_factor == 0 {
-            return Err(format!("{} não vale como garantia neste pool (fator 0). Para testar uma listagem, use --c-factor 0.75", collateral.code));
+            return Err(Refusal::NotCollateral { asset: collateral.code.clone() });
         }
         if debt_config.l_factor == 0 {
-            return Err(format!("{} não pode ser emprestado neste pool", debt.code));
+            return Err(Refusal::NotBorrowable { asset: debt.code.clone() });
         }
 
         let factor = i128::from(collateral_config.c_factor) * i128::from(debt_config.l_factor) / SCALAR_7;
         if factor > 9_800_000 {
-            return Err("com fatores multiplicados acima de 98%, não sobra margem para uma liquidação que cubra a dívida".into());
+            return Err(Refusal::FactorsTooHigh);
         }
 
         let (collateral_price, debt_price) = (price(collateral)?, price(debt)?);
@@ -119,10 +120,9 @@ impl Plan {
         let lender_supply = capacity * 2 * SCALAR_7 / i128::from(debt_config.max_util);
         for (r, config, amount) in [(collateral, &collateral_config, total), (debt, &debt_config, lender_supply)] {
             if amount > config.supply_cap {
-                return Err(format!(
-                    "o teste depositaria {} {}, acima do teto de {}; use um --size-usd menor",
-                    decimal(amount), r.code, decimal(config.supply_cap),
-                ));
+                return Err(Refusal::AboveSupplyCap {
+                    asset: r.code.clone(), amount: decimal(amount), cap: decimal(config.supply_cap),
+                });
             }
         }
 

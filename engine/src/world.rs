@@ -87,7 +87,8 @@ fn issue(env: &Env, powers: Powers) -> StellarAssetContract {
 
 impl<'a> World<'a> {
     /// Sobe o pool e abre as posições do plano, até o empréstimo inicial.
-    pub fn new(plan: &Plan) -> World<'a> {
+    /// `approve_liquidator` só importa quando o emissor exige autorização de quem recebe o ativo.
+    pub fn new(plan: &Plan, approve_liquidator: bool) -> World<'a> {
         let env = Env::new_with_config(EnvTestConfig { capture_snapshot_at_drop: false });
         env.mock_all_auths();
         env.ledger().with_mut(|l| {
@@ -138,8 +139,11 @@ impl<'a> World<'a> {
             env, pool, oracle, collateral, debt,
         };
         if plan.powers.auth_required {
-            for who in [&w.pool.address, &w.holder, &w.borrower, &w.liquidator] {
+            for who in [&w.pool.address, &w.holder, &w.borrower] {
                 w.issuer().set_authorized(who, &true);
+            }
+            if approve_liquidator {
+                w.issuer().set_authorized(&w.liquidator, &true);
             }
         }
         w.issuer().mint(&w.holder, &plan.holder_collateral);
