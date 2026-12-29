@@ -92,7 +92,18 @@ We ran the same four scenarios on testnet, each in its own pool, with 200,000 te
 
 **The simulation predicted this.** It leaves 80.5% of the debt unpaid after a clawback, against 81% on testnet, and the same 0% and 100% in the other scenarios. The small gap comes from the bid landing one ledger later.
 
-In the freeze and clawback pools, the other loan is the flaw: the pool lends against collateral that is locked or gone. We controlled every account and the test price oracle. All steps are in [`liquidation.json`](testnet/deployments/liquidation.json), and an [earlier drill](testnet/deployments/drill-CBRJXE6R.json) ran on the example pool above.
+### Withdrawals that failed on the network
+
+"Error 11" in the table comes from the simulation that runs before sending, so those withdrawals never reached the network. To get a refusal anyone can check, we simulated a **depositor's** withdrawal, let the issuer act, and only then sent it. This was in [another pool](https://stellar.expert/explorer/testnet/contract/CDZPYJGCGUAOTDJX6RCCNZHYCWLMXOK67KIP4OLFBDT6YK2TEVCTVRYR):
+
+| The issuer | Withdrawal sent after that | Error in the token contract |
+|---|---|---|
+| [freezes the pool](https://stellar.expert/explorer/testnet/tx/95449f079bd52bbfcbd9a4af745168623cd4ef990fa66e4fd31578f1e322a79c) | [failed](https://stellar.expert/explorer/testnet/tx/aa48350649e999088ab9a3ca8807cd40154ff42ce8d9df5619f4359c66e791da): 1,000 tokens | `BalanceDeauthorizedError` (#11) |
+| [claws back all but 25,000 tokens](https://stellar.expert/explorer/testnet/tx/d1864245260fe77f41adc41e9503a23de7727ead85f6869ffb10e02e2d67cc0b) | [failed](https://stellar.expert/explorer/testnet/tx/eafccbb1dc82e2ff46167d7eeba488705b1f8769672ffd0e5fd55bcb82ffb41a): 30,000 tokens | `BalanceError` (#10) |
+
+To see why each one failed, run `sororewind <transaction hash>`. [sororewind](https://crates.io/crates/sororewind) is a separate tool by the same author. It only works while the network still serves the transaction, about a week.
+
+In the freeze and clawback pools, the other loan is the flaw: the pool lends against collateral that is locked or gone. We controlled every account and the test price oracle. All steps are in [`liquidation.json`](testnet/deployments/liquidation.json) and [`refused-withdrawals.json`](testnet/deployments/refused-withdrawals.json), and an [earlier drill](testnet/deployments/drill-CBRJXE6R.json) ran on the example pool above.
 
 ## How it fits together
 
@@ -181,6 +192,7 @@ rm deployments/testnet.json   # removes our addresses, so you create your own
 npm run stack                 # installs the contracts, and uploads the ones the network lacks
 npm run pool                  # creates a pool with a loan
 npm run drill                 # freezes and claws back the collateral
+npm run refused               # sends two withdrawals that fail, in a new pool
 npm run liquidation           # runs the four scenarios to the end, about 45 minutes
 ```
 

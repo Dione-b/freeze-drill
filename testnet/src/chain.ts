@@ -80,20 +80,57 @@ const clientOptions = (signer: Keypair) => ({
 
 type Method = (args?: object) => Promise<contract.AssembledTransaction<unknown>>;
 
-/** Chama um método, assina com `signer` e devolve o resultado, o hash e o ledger. */
-export async function invoke<T = unknown>(
+/** A transação passou na simulação, mas falhou na rede. */
+export class TransactionFailed extends Error {
+  readonly hash: string;
+  readonly ledger: number;
+  constructor(hash: string, ledger: number, reason: string) {
+    super(`${reason || "transaction failed"} in transaction ${hash}. To see why: sororewind ${hash} --network ${NETWORK}`);
+    this.hash = hash;
+    this.ledger = ledger;
+  }
+}
+
+/** Primeiro erro de contrato nos eventos de diagnóstico, no formato que a simulação usa. */
+function contractError(events: xdr.DiagnosticEvent[] = []): string {
+  for (const event of events) {
+    for (const topic of event.event.body.v0.topics) {
+      if (topic.type === "scvError" && topic.error.type === "sceContract") {
+        return `Error(Contract, #${topic.error.contractCode})`;
+      }
+    }
+  }
+  return "";
+}
+
+export interface Sent<T> { result: T; hash: string; ledger?: number }
+
+/** Assina e envia uma chamada já simulada. */
+export async function send<T>(tx: contract.AssembledTransaction<unknown>): Promise<Sent<T>> {
+  const sent = await tx.signAndSend();
+  const hash = sent.sendTransactionResponse?.hash ?? "";
+  const done = sent.getTransactionResponse;
+  if (done?.status === rpc.Api.GetTransactionStatus.FAILED) {
+    throw new TransactionFailed(hash, done.ledger, contractError(done.diagnosticEventsXdr));
+  }
+  return { result: sent.result as T, hash, ledger: done && "ledger" in done ? done.ledger : undefined };
+}
+
+/** Simula a chamada sem enviar. Falha se a rede recusar. */
+export async function prepare(
   signer: Keypair, contractId: string, method: string, args?: object,
-): Promise<{ result: T; hash: string; ledger?: number }> {
+): Promise<contract.AssembledTransaction<unknown>> {
   const client = await contract.Client.from({ contractId, ...clientOptions(signer) });
   const fn = (client as unknown as Record<string, Method>)[method];
   if (!fn) throw new Error(`${contractId} não tem o método ${method}`);
-  const tx = await fn(args);
-  const sent = await tx.signAndSend();
-  const done = sent.getTransactionResponse;
-  return {
-    result: sent.result as T, hash: sent.sendTransactionResponse?.hash ?? "",
-    ledger: done && "ledger" in done ? done.ledger : undefined,
-  };
+  return fn(args);
+}
+
+/** Chama um método, assina com `signer` e devolve o resultado, o hash e o ledger. */
+export async function invoke<T = unknown>(
+  signer: Keypair, contractId: string, method: string, args?: object,
+): Promise<Sent<T>> {
+  return send<T>(await prepare(signer, contractId, method, args));
 }
 
 /** Lê sem enviar transação. */
@@ -113,7 +150,7 @@ export async function deployFromHash(
   const tx = await contract.Client.deploy(args as never, {
     ...clientOptions(deployer), wasmHash: Buffer.from(wasmHash, "hex"), salt,
   });
-  const { result } = await tx.signAndSend();
+  const { result } = await send<contract.Client>(tx);
   return result.options.contractId;
 }
 
@@ -141,7 +178,7 @@ async function sendContractOp(source: Keypair, op: xdr.Operation, what: string):
   ready.sign(source);
   const sent = await server.sendTransaction(ready);
   const done = await server.pollTransaction(sent.hash, { attempts: 30 });
-  if (done.status !== "SUCCESS") throw new Error(`${what}: ${done.status}`);
+  if (done.status !== "SUCCESS") throw new Error(`${what}: ${done.status} (${sent.hash})`);
 }
 
 const exists = async (key: xdr.LedgerKey): Promise<boolean> =>
