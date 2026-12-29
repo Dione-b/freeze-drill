@@ -30,6 +30,8 @@ Freeze Drill reads a pool's settings, rebuilds the pool on your machine with Ble
 
 The loss falls first on the pool's *backstop*, its insurance fund. We also ran the four scenarios [live on testnet](#the-four-scenarios-live), and the results match.
 
+It also answers how much of the token is too much: in the example, above **$114,667** deposited, the worst case no longer fits in the backstop. The engine runs the test again at that limit to confirm it.
+
 **Who it is for:** people who manage a pool and need to know the risk of a token before accepting it as collateral. The token does not have to be in the pool yet.
 
 ![Report for the example: business as usual holds, the other three scenarios fail](docs/report.png)
@@ -133,6 +135,8 @@ cargo run -- ../pool.json --asset TOKEN_CODE
 
 - `--c-factor 0.75` tests a token the pool does not accept as collateral yet, counting each $100 as $75.
 - `--network testnet`, in the read step, reads a testnet pool.
+- `--suggest-cap` prints the deposit limit instead of the report.
+- `MAINNET_RPC_URL` and `TESTNET_RPC_URL` set your own RPC server. If it does not answer, the reader tries the public ones.
 
 ### Test a token before listing it
 
@@ -176,7 +180,7 @@ Test accounts are created automatically. A clawback cannot be undone, so each po
 ```bash
 (cd engine && cargo test && cargo build --release)
 (cd registry && cargo test)
-(cd reader && npm install)
+(cd reader && npm install && npm test)
 (cd web && npm install && npm test)   # needs the two steps above: engine build and reader
 ```
 

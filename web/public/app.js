@@ -149,10 +149,11 @@ function candidateForm() {
 }
 
 const simulate = (asset, debt, sizeUsd, cFactor) => busy(t.simulating, async () => {
-  const response = await request("/api/simulate", {
+  const options = {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ network: pool.network, pool: pool.pool, asset, debt, sizeUsd, cFactor, ...(candidate && { candidate: candidate.token, price: candidate.price }) }),
-  });
+  };
+  const response = await request("/api/simulate", options);
   const bytes = await response.arrayBuffer();
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   report = {
@@ -162,6 +163,12 @@ const simulate = (asset, debt, sizeUsd, cFactor) => busy(t.simulating, async () 
   renderReport();
   $("report").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   const current = report;
+  if (Math.max(...report.data.scenarios.map(loss)) > 0) {
+    request("/api/cap", options).then((r) => r.json(), () => null).then((cap) => {
+      current.cap = cap;
+      if (report === current) $("cap").replaceChildren(...capText(cap));
+    });
+  }
   request(`/api/record?hash=${report.hash}`).then((r) => r.json(), () => ({ failed: true })).then((record) => {
     current.record = record;
     if (report === current) $("record").textContent = recordText(record);
@@ -174,6 +181,18 @@ function recordText(r) {
   if (!r.available) return t.recordUnavailable;
   if (!r.record) return t.recordMissing;
   return t.recordFound(new Date(r.record.timestamp * 1000).toLocaleString(locale()), r.registry);
+}
+
+function capText(cap) {
+  if (!cap) return [];
+  const { kind, sizeUsd, tokens, worstLossUsd } = cap.suggestion;
+  if (kind === "not_needed") return [];
+  const { collateral, cFactor } = report.data.test;
+  const values = {
+    asset: collateral, size: usd(sizeUsd), tokens: number(tokens), loss: usd(worstLossUsd),
+    backstop: usd(cap.backstopAvailableUsd), factor: percent(cFactor),
+  };
+  return [el("h3", {}, t.capTitle), el("p", {}, t.caps[kind](values)), kind === "no_safe_size" ? "" : el("p", { className: "note" }, t.capNote)];
 }
 
 const loss = (s) => (s.outcome ? Number(s.outcome.carefulLiquidator.badDebtUsd) : 0);
@@ -224,6 +243,7 @@ function renderReport() {
     el("p", {}, `${t.setup(usd(test.borrowerCollateralUsd), percent(test.cFactor))} ${t.backstop(usd(subject.backstopUsd))}${worst > Number(subject.backstopUsd) ? ` ${t.notCovered}` : ""}`),
     subject.sameContract ? null : el("p", { className: "error" }, t.differentContract),
     el("ul", { className: "scenarios" }, ...scenarios.map(renderScenario)),
+    el("div", { id: "cap" }, ...capText(report.cap)),
     test.adjustments.length ? el("details", { open: true }, el("summary", {}, t.adjustmentsTitle),
       el("ul", {}, ...test.adjustments.map((a) => el("li", {}, adjustment(a))))) : null,
     el("details", {}, el("summary", {}, t.limitsTitle), el("ul", {}, ...limits.map((l) => el("li", {}, t.limits[l])))),
