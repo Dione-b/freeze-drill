@@ -50,11 +50,27 @@ Bad debt moves to the backstop. The last scenario assumes that every liquidator 
 
 ## What happened on testnet
 
-Drill of 2026-12-24 on pool `CBRJXE6R…`, with transactions in [`testnet/deployments/`](../testnet/deployments). We use our own Blend installation, because activating a pool in the official one takes about 500,000 BLND.
+We use our own Blend installation, because activating a pool in the official one takes about 500,000 BLND. We controlled every account and the price oracle. All files are in [`testnet/deployments/`](../testnet/deployments).
 
-- **Freeze:** the borrower still borrowed 1,000 more. A depositor could not withdraw (error 11).
-- **Clawback of 200,000 tokens:** the borrower borrowed 1,000 more. The pool expects 235,000 tokens and holds 35,000.
-- **Not done live:** the liquidation and the unauthorized liquidator. Those results come only from the simulation.
+### Full run, 2026-12-28
+
+`npm run liquidation` ran the four scenarios to the end, each in a new pool. The borrower had 200,000 tokens of collateral and owed 11,000 USDC, and the price fell from $0.10 to $0.062.
+
+| Scenario | Bid lands after | Paid | Collateral withdrawn | Bad debt | Share of the debt | Same share in the simulation |
+|---|---|---|---|---|---|---|
+| Business as usual | 198 ledgers | 11,000 | 198,000 of 198,000 | 0 | 0% | 0% |
+| Freeze | 401 ledgers | 0 | 0, error 11 | 11,000 | 100% | 100% |
+| Clawback | 362 ledgers | 2,090 | 35,000 of 200,000, error 10 on the rest | 8,910 | 81% | 80.5% |
+| Unauthorized liquidator | 401 ledgers | 0 | 0, error 11 | 11,000 | 100% | 100% |
+
+- The bad debt is what the backstop owes in the pool's own books after the auction.
+- Amounts differ from the example because the positions are smaller. The shares are comparable, because both runs give the borrower 85% of the tokens in the pool.
+- The clawback bid landed one ledger after the point where the simulation bids, so it paid slightly less.
+- In the first scenario, the bid lands just before ledger 200 to pay the whole debt, so the liquidator receives 99% of the collateral.
+
+### First drill, 2026-12-24
+
+On pool `CBRJXE6R…`, the borrower took another loan after a freeze and again after a clawback of 200,000 tokens. A depositor could not withdraw from the frozen pool (error 11).
 
 ## What we saw on mainnet
 

@@ -28,7 +28,7 @@ Freeze Drill reads a pool's settings, rebuilds the pool on your machine with Ble
 | The issuer claws back the collateral | $43,900 |
 | The collateral buyer is not authorized to hold the token | $54,500 |
 
-The loss falls first on the pool's *backstop*, its insurance fund.
+The loss falls first on the pool's *backstop*, its insurance fund. We also ran the four scenarios [live on testnet](#the-four-scenarios-live), and the results match.
 
 **Who it is for:** people who manage a pool and need to know the risk of a token before accepting it as collateral.
 
@@ -66,19 +66,20 @@ Open http://localhost:4173 and click **Use an example**, or paste a pool address
 
 The report for the built-in example is registered there: [contract deployed](https://stellar.expert/explorer/testnet/tx/6019edf6841988f3d54e64b428a4145d3f7c96ad6dc01ff230ca6a2e789cec19), [report registered](https://stellar.expert/explorer/testnet/tx/f15937cd75e75900750d3c8cb371532636c440f225d0c77641549565901c556c). Run the example on the page, and it finds the record by the report's SHA-256, `82bb26d8…2701`. The contract's wasm hash, `e804730c…a160`, is the one CI prints when it builds `registry/`.
 
-The drill, in order:
+### The four scenarios, live
 
-| Step | Result |
-|---|---|
-| Borrower opens the loan | [accepted](https://stellar.expert/explorer/testnet/tx/2c525670531d842a03df8cf200957c9328106d391b93ac03da829ccc208a3204) |
-| Issuer freezes the pool's balance | [accepted](https://stellar.expert/explorer/testnet/tx/95088af128d93576d526056cbc8e794f0919f052b905a5fcdf09c8e24292d30f) |
-| Borrower takes another loan | [accepted](https://stellar.expert/explorer/testnet/tx/4a259fea1da0b91ede64f896dbceae1fbcb8d8620f421c4d239d1ba77ae53782): this is the flaw |
-| Depositor tries to withdraw the token | refused, error 11 |
-| Issuer unfreezes the pool | [accepted](https://stellar.expert/explorer/testnet/tx/bb51d19fe164ff09797473ece595f26dcb6b4969ecd581eccbf8cfa9cdc4961e) |
-| Issuer claws back 200,000 tokens | [accepted](https://stellar.expert/explorer/testnet/tx/2047fd65304ee512f5ae74b70aa02dc9b7417ae2dbf223545c812d3141a39af4) |
-| Borrower takes another loan | [accepted](https://stellar.expert/explorer/testnet/tx/006c04c5a717da23d268f00485bf18ed17aa589a58b3783d2d6b23a11e82da34): this is the flaw |
+We ran the same four scenarios on testnet, each in its own pool, with 200,000 test tokens as collateral and a debt of 11,000 test USDC:
 
-**On testnet:** the freeze, the clawback, the loans that should have been refused, and the registered report. **Simulated only:** the liquidation and the resulting losses.
+| Pool | Event | Another loan | Liquidator pays | Liquidator withdraws | Debt nobody pays |
+|---|---|---|---|---|---|
+| [Business as usual](https://stellar.expert/explorer/testnet/contract/CAMJIFXL63RK6HXIALS3U65UDWLXV5IDNEY6KA7NMPQUUS77OOVOVUPA) | none | [accepted](https://stellar.expert/explorer/testnet/tx/655562eb37e48581a1d69cdff0f59892ad7bcbd0d3df279fe4c3c8cdf2040f5b) | [11,000](https://stellar.expert/explorer/testnet/tx/9dd01722e86b154c045fb8a5de8958bb21830e5abe92f844c9885f8cf28a5b92) | [everything](https://stellar.expert/explorer/testnet/tx/88d8ed3621514aa51adbdc6fcb9ac14817076eb5e23e4246d79fbcb0d0b9c983) | 0 |
+| [Freeze](https://stellar.expert/explorer/testnet/contract/CBAZYIWHXCCPJBV4K2CRMSBBXIOLARGGMMF6B52BWYRHYG3NJXIEEMJL) | [done](https://stellar.expert/explorer/testnet/tx/712165a3e5c205f50e34b997dd70870785fd55e050a1343297aa4e5500ea8301) | [accepted](https://stellar.expert/explorer/testnet/tx/6f805b6d5c1f090dec7178eaa872bbcc240bda57524061a50c9326039e2e1b35) | [0](https://stellar.expert/explorer/testnet/tx/08381382deeb52ff7475a05c726f89e252036985cd864dcf11c5089c93ee2a6b) | nothing, error 11 | **11,000** (100%) |
+| [Clawback](https://stellar.expert/explorer/testnet/contract/CD7O6QJNNU4QBQLGUG4GWN3LRGSLQK654BXC6J45RACBERWGA7Q65LGM) | [done](https://stellar.expert/explorer/testnet/tx/c25b55e87fabdfb20a4a38eebc242e27cee590e226d4bc96f2bcac176521cee4) | [accepted](https://stellar.expert/explorer/testnet/tx/a135fece5080db66e3f7bc3383763afa37b942ad83a27a0fe99ab5101efeb3a0) | [2,090](https://stellar.expert/explorer/testnet/tx/570760e51d08b52c97256cc47a40c8b7e9451fc1d6595d2e9f30e3f5335db57f) | [35,000 of 200,000 tokens](https://stellar.expert/explorer/testnet/tx/664e7171cb9129638aa4b4d2c501b4180d726c40a95b7c8fdbd999e7877a9236) | **8,910** (81%) |
+| [Unauthorized liquidator](https://stellar.expert/explorer/testnet/contract/CBP6RQF2NWL5KBFF7D6RE3JR7GRS47FCWFDCHPJVZTLN3RMRMUILGP4Z) | [done](https://stellar.expert/explorer/testnet/tx/19d1c043a7939bbae995b8eb8a29719b581a1dba27512a6b974367e0826472f9) | [accepted](https://stellar.expert/explorer/testnet/tx/f6dc76ee4fe6a767cb309022c17368adbdb4f27c83c51033802f8bab62a35a91) | [0](https://stellar.expert/explorer/testnet/tx/0182ad103225f315f0d482d1fdb05ad58fe3fa9bb65b1fecd381d433cdceadff) | nothing, error 11 | **11,000** (100%) |
+
+**The simulation predicted this.** It leaves 80.5% of the debt unpaid after a clawback, against 81% on testnet, and the same 0% and 100% in the other scenarios. The small gap comes from the bid landing one ledger later.
+
+In the freeze and clawback pools, the other loan is the flaw: the pool lends against collateral that is locked or gone. We controlled every account and the test price oracle. All steps are in [`liquidation.json`](testnet/deployments/liquidation.json), and an [earlier drill](testnet/deployments/drill-CBRJXE6R.json) ran on the example pool above.
 
 ## How it fits together
 
@@ -141,9 +142,10 @@ rm deployments/testnet.json   # removes our addresses, so you create your own
 npm run stack                 # installs the contracts
 npm run pool                  # creates a pool with a loan
 npm run drill                 # freezes and claws back the collateral
+npm run liquidation           # runs the four scenarios to the end, about 45 minutes
 ```
 
-Test accounts are created automatically. A clawback cannot be undone, so each pool works for one drill. To repeat, run `npm run pool` and `npm run drill`.
+Test accounts are created automatically. A clawback cannot be undone, so each pool works for one drill. To repeat, run `npm run pool` and `npm run drill`. The liquidation creates its own pools, and resumes where it stopped if interrupted.
 
 ## Limits
 

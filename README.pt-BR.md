@@ -32,6 +32,19 @@ O prejuízo cai primeiro no fundo de proteção do pool, chamado de *backstop*.
 
 O relatório do exemplo está [registrado na testnet](https://stellar.expert/explorer/testnet/tx/f15937cd75e75900750d3c8cb371532636c440f225d0c77641549565901c556c), no [contrato deste projeto](https://stellar.expert/explorer/testnet/contract/CCJ5SSGB3SCJVC2BU7ZCZ3OUJ2HCZAEKMXPBRNCS3OIZ4FLH3FWAPZ6N). Ao rodar o exemplo, a página encontra o registro pelo hash do relatório.
 
+### Os quatro cenários, ao vivo
+
+Repetimos os quatro cenários na testnet, cada um num pool próprio, com 200 mil tokens de teste em garantia e dívida de 11 mil USDC de teste:
+
+| Pool | Evento | Novo empréstimo | Liquidante paga | Liquidante saca | Dívida que ninguém paga |
+|---|---|---|---|---|---|
+| [Tudo normal](https://stellar.expert/explorer/testnet/contract/CAMJIFXL63RK6HXIALS3U65UDWLXV5IDNEY6KA7NMPQUUS77OOVOVUPA) | nenhum | [aceito](https://stellar.expert/explorer/testnet/tx/655562eb37e48581a1d69cdff0f59892ad7bcbd0d3df279fe4c3c8cdf2040f5b) | [11.000](https://stellar.expert/explorer/testnet/tx/9dd01722e86b154c045fb8a5de8958bb21830e5abe92f844c9885f8cf28a5b92) | [tudo](https://stellar.expert/explorer/testnet/tx/88d8ed3621514aa51adbdc6fcb9ac14817076eb5e23e4246d79fbcb0d0b9c983) | 0 |
+| [Congelamento](https://stellar.expert/explorer/testnet/contract/CBAZYIWHXCCPJBV4K2CRMSBBXIOLARGGMMF6B52BWYRHYG3NJXIEEMJL) | [feito](https://stellar.expert/explorer/testnet/tx/712165a3e5c205f50e34b997dd70870785fd55e050a1343297aa4e5500ea8301) | [aceito](https://stellar.expert/explorer/testnet/tx/6f805b6d5c1f090dec7178eaa872bbcc240bda57524061a50c9326039e2e1b35) | [0](https://stellar.expert/explorer/testnet/tx/08381382deeb52ff7475a05c726f89e252036985cd864dcf11c5089c93ee2a6b) | nada, erro 11 | **11.000** (100%) |
+| [Confisco](https://stellar.expert/explorer/testnet/contract/CD7O6QJNNU4QBQLGUG4GWN3LRGSLQK654BXC6J45RACBERWGA7Q65LGM) | [feito](https://stellar.expert/explorer/testnet/tx/c25b55e87fabdfb20a4a38eebc242e27cee590e226d4bc96f2bcac176521cee4) | [aceito](https://stellar.expert/explorer/testnet/tx/a135fece5080db66e3f7bc3383763afa37b942ad83a27a0fe99ab5101efeb3a0) | [2.090](https://stellar.expert/explorer/testnet/tx/570760e51d08b52c97256cc47a40c8b7e9451fc1d6595d2e9f30e3f5335db57f) | [35.000 de 200.000 tokens](https://stellar.expert/explorer/testnet/tx/664e7171cb9129638aa4b4d2c501b4180d726c40a95b7c8fdbd999e7877a9236) | **8.910** (81%) |
+| [Liquidante sem autorização](https://stellar.expert/explorer/testnet/contract/CBP6RQF2NWL5KBFF7D6RE3JR7GRS47FCWFDCHPJVZTLN3RMRMUILGP4Z) | [feito](https://stellar.expert/explorer/testnet/tx/19d1c043a7939bbae995b8eb8a29719b581a1dba27512a6b974367e0826472f9) | [aceito](https://stellar.expert/explorer/testnet/tx/f6dc76ee4fe6a767cb309022c17368adbdb4f27c83c51033802f8bab62a35a91) | [0](https://stellar.expert/explorer/testnet/tx/0182ad103225f315f0d482d1fdb05ad58fe3fa9bb65b1fecd381d433cdceadff) | nada, erro 11 | **11.000** (100%) |
+
+**A simulação previu esse resultado:** 80,5% da dívida sem pagamento após o confisco, contra 81% na testnet, e os mesmos 0% e 100% nos outros cenários. Controlamos todas as contas e o oráculo de preço de teste. Os passos estão em [`liquidation.json`](testnet/deployments/liquidation.json).
+
 **Para quem é:** quem administra um pool e quer saber o risco de um token antes de aceitá-lo como garantia.
 
 ## Use pela página
@@ -97,9 +110,10 @@ rm deployments/testnet.json   # remove os endereços do autor, para você criar 
 npm run stack                 # instala os contratos
 npm run pool                  # cria um pool com um empréstimo
 npm run drill                 # congela e confisca a garantia
+npm run liquidation           # roda os quatro cenários até o fim, em cerca de 45 minutos
 ```
 
-As contas de teste são criadas automaticamente. Cada pool serve para um só ataque, porque o confisco não pode ser desfeito. Para repetir, rode `npm run pool` e `npm run drill`.
+As contas de teste são criadas automaticamente. Cada pool serve para um só ataque, porque o confisco não pode ser desfeito. Para repetir, rode `npm run pool` e `npm run drill`. A liquidação cria os próprios pools e, se for interrompida, continua de onde parou.
 
 ## Limites
 
