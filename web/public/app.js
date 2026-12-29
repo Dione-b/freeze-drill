@@ -197,6 +197,11 @@ function capText(cap) {
 
 const loss = (s) => (s.outcome ? Number(s.outcome.carefulLiquidator.badDebtUsd) : 0);
 
+function failureText(name, buyer) {
+  const error = name === "liquidator_cannot_exit" ? buyer.withdrawError : null;
+  return error ? `${t.failures[name]} ${t.refusals[error.match(/#\d+/)?.[0]] ?? error}` : t.failures[name];
+}
+
 function renderScenario(s) {
   const title = el("h3", {}, t.events[s.event]);
   if (!s.applies) {
@@ -216,7 +221,7 @@ function renderScenario(s) {
     el("span", { className: `badge ${failed ? "fail" : "pass"}` }, failed ? t.fail : t.pass),
     el("p", {}, loss(s) > 0 ? t.lossText(usd(loss(s))) : failed ? "" : t.controlOk),
     el("details", {}, el("summary", {}, t.numbers),
-      failed ? el("ul", {}, ...o.failures.map((f) => el("li", {}, t.failures[f]))) : null,
+      failed ? el("ul", {}, ...o.failures.map((f) => el("li", {}, failureText(f, buyer)))) : null,
       el("div", { className: "scroll" }, el("table", {}, el("tbody", {}, ...rows)))));
 }
 

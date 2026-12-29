@@ -49,6 +49,10 @@ export const TEXT = {
       liquidator_cannot_exit: "Quem comprou a garantia não conseguiu sacá-la por inteiro.",
       bad_debt: "Sobrou dívida que ninguém pagou.",
     },
+    refusals: {
+      "#10": "O contrato do token recusou (BalanceError, #10): o pool não tem tokens suficientes.",
+      "#11": "O contrato do token recusou (BalanceDeauthorizedError, #11): o emissor não autoriza o pool ou o comprador a movimentar o token.",
+    },
     numbers: "Ver números",
     rows: {
       gap: "Garantia que falta no pool (tokens)", extra: "Empréstimo novo aceito depois do evento", debt: "Dívida na liquidação",
@@ -165,6 +169,10 @@ export const TEXT = {
       borrow_accepted_after_event: "The pool kept lending after the event.",
       liquidator_cannot_exit: "The collateral buyer could not withdraw all of it.",
       bad_debt: "Some debt was left that nobody paid.",
+    },
+    refusals: {
+      "#10": "The token contract refused (BalanceError, #10): the pool does not hold enough tokens.",
+      "#11": "The token contract refused (BalanceDeauthorizedError, #11): the issuer does not authorize the pool or the buyer to move the token.",
     },
     numbers: "Show numbers",
     rows: {
