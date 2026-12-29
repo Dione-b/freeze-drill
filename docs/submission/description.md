@@ -18,9 +18,18 @@ It reads a Blend v2 pool, rebuilds it on your computer with Blend's real contrac
 | The issuer claws back the collateral | $43,900 |
 | The collateral buyer is not authorized to hold the token | $54,500 |
 
-It is for people who manage a lending pool and need to know the risk of a token before accepting it as collateral. The token does not have to be in the pool yet.
+It is for people who manage a lending pool and need to know the risk of a token **before accepting it** as collateral. It does not guard a pool after the issuer acts. It gives the numbers while the answer can still be no, or a lower cap.
 
 It also shows how much of the token is too much. In the example, above $114,667 deposited, the worst case no longer fits in the pool's backstop, its insurance fund.
+
+## On a pool we did not create
+
+[TestnetV2](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) is a public Blend v2 pool on testnet. None of its tokens can be frozen or clawed back. We simulated what would change if it accepted one that can, with $85,000 deposited:
+
+- A freeze would leave $54,500 of debt unpaid, and a clawback $43,900.
+- Above $303,859 deposited, the worst case would no longer fit in the backstop.
+
+The README has the addresses to paste, so you can repeat it. Nothing was sent to the pool.
 
 ## How it uses Stellar
 
@@ -40,7 +49,7 @@ It also shows how much of the token is too much. In the example, above $114,667 
 ## What is real and what is simulated
 
 - **On testnet:** all four scenarios, from the event to the liquidation. The debt left unpaid was 0%, 100%, 81% and 100%. The simulation gave 0%, 100%, 80.5% and 100%. The key transactions are linked in the README.
-- **Testnet only:** nothing here ran on mainnet, and we have no report from a real pool.
+- **Testnet only:** nothing here ran on mainnet, and we have no report from a mainnet pool.
 - **Simulated:** the dollar amounts in the table above.
 - **Assumptions:** position sizes and the price drop. We controlled the test accounts and the price oracle.
 - **Not validated yet:** demand from pool managers.

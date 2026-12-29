@@ -34,6 +34,18 @@ O teste também responde quanto do token é demais: no exemplo, acima de **US$ 1
 
 O relatório do exemplo está [registrado na testnet](https://stellar.expert/explorer/testnet/tx/f15937cd75e75900750d3c8cb371532636c440f225d0c77641549565901c556c), no [contrato deste projeto](https://stellar.expert/explorer/testnet/contract/CCJ5SSGB3SCJVC2BU7ZCZ3OUJ2HCZAEKMXPBRNCS3OIZ4FLH3FWAPZ6N). Ao rodar o exemplo, a página encontra o registro pelo hash do relatório.
 
+### Num pool que não é nosso
+
+O [TestnetV2](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) é um pool público da Blend v2 na testnet. Nenhum token dele pode ser congelado ou confiscado. Testamos o que mudaria se ele aceitasse um que pode, com US$ 85 mil depositados e fator de garantia de 75%:
+
+- **Antes:** nenhum token do pool tem esse risco.
+- **Depois:** um congelamento deixa US$ 54,5 mil de dívida sem pagar, e um confisco deixa US$ 43,9 mil.
+- **Limite:** acima de **US$ 303.859** depositados, o pior caso não cabe mais no fundo de proteção.
+
+É uma simulação com um token de teste nosso, sobre a configuração lida em 29/12/2026. Nada foi enviado ao pool. [Teste você mesmo](#um-token-que-ainda-não-está-no-pool).
+
+O Freeze Drill não protege um pool depois que o emissor age. Ele mostra os números **antes** de aceitar o token, quando ainda dá para recusar ou baixar o limite.
+
 ### Os quatro cenários, ao vivo
 
 Repetimos os quatro cenários na testnet, cada um num pool próprio, com 200 mil tokens de teste em garantia e dívida de 11 mil USDC de teste:
@@ -108,17 +120,27 @@ cargo run -- ../pool.json --asset CODIGO_DO_TOKEN
 
 ### Um token que ainda não está no pool
 
-Informe o token e um preço ao ler o pool. Este exemplo funciona como está, com um token de teste que não está no nosso pool da testnet:
+Na página, cole estes valores:
+
+| Campo | Valor |
+|---|---|
+| Endereço do pool | `CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF` |
+| Token, em **Testar um token antes de listar** | `BONDTEST:GAXALJJ72HSTOBZETML6AKI2HO52PAQ3EDXGILROWZ4PF2S7QCBIOUWY` |
+| Preço | `2.50` |
+
+No terminal, informe o token e um preço ao ler o pool:
 
 ```bash
 cd reader
-npm run --silent read -- CBRJXE6R3OTODQRTYVRTB47YVBTDLTKJDFAIYCU4XB7JYLYHJ7NZZZKY \
+npm run --silent read -- CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF \
   --candidate BONDTEST:GAXALJJ72HSTOBZETML6AKI2HO52PAQ3EDXGILROWZ4PF2S7QCBIOUWY --price 2.50 > ../pool.json
 cd ../engine
 cargo run -- ../pool.json --asset BONDTEST --c-factor 0.75
 ```
 
 O relatório avisa que o token não está no pool e mostra o preço informado. O fator de garantia você precisa escolher, porque é essa decisão que está em teste.
+
+O pool muda com o tempo, e os números também. Para obter os que aparecem acima, use a leitura salva, `configs/testnet-v2-bondtest.json`, no lugar de `../pool.json`.
 
 ## Repita o ataque na testnet
 
