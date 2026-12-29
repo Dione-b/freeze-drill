@@ -56,6 +56,13 @@ export const TEXT = {
       holder: "Sacado por quem só depositou o token",
     },
     of: (a, b) => `${a} de ${b}`,
+    capTitle: "Até quanto o fundo de proteção aguenta",
+    caps: {
+      limit: (c) => `Com mais de ${c.size} em ${c.asset} depositados no total (${c.tokens} tokens) e fator de ${c.factor}, o pior caso não cabe mais no fundo de proteção. Rodamos o teste nesse limite: sobram ${c.loss} de dívida, e o fundo tem ${c.backstop}.`,
+      current_cap_is_enough: (c) => `O teto atual do pool, de ${c.size} em ${c.asset} (${c.tokens} tokens), mantém o pior caso dentro do fundo de proteção, com fator de ${c.factor}. Rodamos o teste nesse limite: sobram ${c.loss} de dívida, e o fundo tem ${c.backstop}.`,
+      no_safe_size: (c) => `Nenhum valor é seguro com fator de ${c.factor}: o fundo de proteção tem só ${c.backstop}.`,
+    },
+    capNote: "Se for definir um teto de depósito, deixe uma folga abaixo desse limite. A conta supõe que nada mais dê errado ao mesmo tempo e não inclui o dinheiro que já pediu para sair do fundo.",
     adjustmentsTitle: "O teste difere do pool original em:",
     adjustments: {
       token_not_in_pool: (a) => `${a.asset} não está no pool. O teste o acrescentou ao preço de ${a.price}, informado por quem rodou.`,
@@ -82,6 +89,7 @@ export const TEXT = {
       invalid_network: "Escolha mainnet ou testnet.",
       invalid_pool: "O endereço do pool precisa começar com C e ter 56 caracteres.",
       unreadable_pool: "Não foi possível ler este endereço como um pool da Blend v2. Confira o endereço e a rede.",
+      network_unavailable: "A rede Stellar não respondeu. Tente de novo em alguns minutos.",
       invalid_asset: "Escolha um token da lista.",
       invalid_size: "O total depositado precisa ser um número inteiro entre 100 e 1 bilhão.",
       invalid_factor: "O fator de garantia precisa ser maior que 0% e no máximo 100%.",
@@ -165,6 +173,13 @@ export const TEXT = {
       holder: "Withdrawn by those who only deposited the token",
     },
     of: (a, b) => `${a} of ${b}`,
+    capTitle: "How much the backstop can take",
+    caps: {
+      limit: (c) => `With more than ${c.size} of ${c.asset} deposited in total (${c.tokens} tokens) at a ${c.factor} factor, the worst case no longer fits in the backstop. We ran the test at that limit: ${c.loss} of debt is left, and the backstop holds ${c.backstop}.`,
+      current_cap_is_enough: (c) => `The pool’s current cap, ${c.size} of ${c.asset} (${c.tokens} tokens), keeps the worst case within the backstop at a ${c.factor} factor. We ran the test at that limit: ${c.loss} of debt is left, and the backstop holds ${c.backstop}.`,
+      no_safe_size: (c) => `No size is safe at a ${c.factor} factor: the backstop holds only ${c.backstop}.`,
+    },
+    capNote: "If you set a deposit cap, keep a margin below this limit. It assumes that nothing else fails at the same time, and leaves out money already queued to leave the backstop.",
     adjustmentsTitle: "The test differs from the original pool in:",
     adjustments: {
       token_not_in_pool: (a) => `${a.asset} is not in the pool. The test added it at ${a.price}, a price entered by whoever ran it.`,
@@ -191,6 +206,7 @@ export const TEXT = {
       invalid_network: "Choose mainnet or testnet.",
       invalid_pool: "The pool address must start with C and have 56 characters.",
       unreadable_pool: "This address could not be read as a Blend v2 pool. Check the address and the network.",
+      network_unavailable: "The Stellar network did not respond. Try again in a few minutes.",
       invalid_asset: "Choose a token from the list.",
       invalid_size: "The total deposited must be a whole number between 100 and 1 billion.",
       invalid_factor: "The collateral factor must be above 0% and at most 100%.",

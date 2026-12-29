@@ -49,6 +49,16 @@ If the issuer requires authorization, the unauthorized liquidator never received
 
 If the pool already holds a balance of the token, the clawback mark of that balance is used. Otherwise, the issuer's current flag decides.
 
+### How much the backstop can take
+
+The report is about one deposit size. `--suggest-cap` finds the largest total deposit whose worst case still fits in the pool's backstop:
+
+1. The loss grows in proportion to the deposit, so one simulation gives an estimate.
+2. The engine runs all scenarios again at that size, and lowers it if the loss does not fit.
+3. If the pool's current cap is already below that size, it says so.
+
+Money already queued to leave the backstop is not counted. The limit uses up the backstop, so a real cap needs a margin below it. It also assumes that no other token fails at the same time, and that the backstop's shares can be sold at today's price. It is a separate output: the report and its hash do not change.
+
 ## Results for the example
 
 Testnet pool settings, $85,000 of collateral and about $54,500 of debt at liquidation:

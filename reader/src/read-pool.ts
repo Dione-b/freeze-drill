@@ -2,7 +2,7 @@
 import { parseArgs } from "node:util";
 import { StrKey } from "@stellar/stellar-sdk";
 import { CandidateError, withCandidate } from "./candidate.ts";
-import { connect, isNetwork } from "./network.ts";
+import { connectWorking, isNetwork } from "./network.ts";
 import { readPool } from "./pool.ts";
 
 const { values: { network, candidate, price }, positionals: [pool] } = parseArgs({
@@ -15,8 +15,8 @@ if (!pool || !StrKey.isValidContract(pool) || !isNetwork(network) || !candidate 
   console.error("usage: npm run read -- POOL_ADDRESS [--network mainnet|testnet] [--candidate CODE:ISSUER --price DOLLARS]");
   process.exit(2);
 }
-const net = connect(network);
 try {
+  const net = await connectWorking(network);
   const config = await readPool(net, pool);
   console.log(candidate && price ? await withCandidate(net, config, { token: candidate, price }) : config);
 } catch (e) {

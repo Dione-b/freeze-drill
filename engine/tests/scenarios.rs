@@ -1,5 +1,6 @@
 //! Congela o comportamento da Blend v2 que o produto denuncia, na configuração do pool da testnet.
 use simulado_engine::{
+    cap::{suggest, Suggestion},
     plan::{Adjustment, Options},
     refusal::Refusal,
     report::{build, sha256, Report},
@@ -203,4 +204,57 @@ fn turning_the_flag_on_later_does_not_reach_old_balances() {
     token.mint(&new, &100);
     assert!(token.try_clawback(&old, &1).is_err());
     assert!(token.try_clawback(&new, &1).is_ok());
+}
+
+fn worst_loss(size_usd: u64) -> f64 {
+    let r = build(TESTNET, &Options { size_usd, ..options() }).unwrap();
+    r.scenarios.iter().filter_map(|s| s.outcome.as_ref())
+        .map(|o| o.careful_liquidator.bad_debt_usd.parse().unwrap()).fold(0.0, f64::max)
+}
+
+#[test]
+fn suggested_cap_is_the_largest_that_fits_in_the_backstop() {
+    let cap = suggest(TESTNET, &options()).unwrap();
+    let Suggestion::Limit { size_usd, tokens, worst_loss_usd } = cap.suggestion else { panic!("{:?}", cap.suggestion) };
+    let backstop: f64 = cap.backstop_available_usd.parse().unwrap();
+    assert_eq!(worst_loss_usd.parse::<f64>().unwrap(), worst_loss(size_usd));
+    assert!(worst_loss(size_usd) <= backstop);
+    assert!(worst_loss(size_usd + size_usd / 1000) > backstop);
+    // O token vale US$ 0,10.
+    assert_eq!(tokens, format!("{}.0000000", size_usd * 10));
+}
+
+#[test]
+fn suggested_cap_does_not_depend_on_the_size_tested() {
+    let of = |size_usd| suggest(TESTNET, &Options { size_usd, ..options() }).unwrap().suggestion;
+    let sizes = [1_000, 50_000_000].map(|s| match of(s) {
+        Suggestion::Limit { size_usd, .. } => size_usd as f64,
+        other => panic!("{other:?}"),
+    });
+    assert!((sizes[0] / sizes[1] - 1.0).abs() < 0.001, "{sizes:?}");
+}
+
+#[test]
+fn suggested_cap_follows_the_pool() {
+    let pool = |change: &dyn Fn(&mut serde_json::Value)| {
+        let mut v: serde_json::Value = serde_json::from_str(TESTNET).unwrap();
+        change(&mut v);
+        suggest(&v.to_string(), &options()).unwrap()
+    };
+    let size = |s: Suggestion| match s {
+        Suggestion::Limit { size_usd, .. } => size_usd,
+        other => panic!("{other:?}"),
+    };
+    // Quem já pediu para sair do fundo não conta.
+    let half = size(pool(&|v| v["backstopQueuedPct"] = 0.5.into()).suggestion);
+    assert!(size(pool(&|_| {}).suggestion).abs_diff(half * 2) <= 200);
+
+    assert_eq!(pool(&|v| v["backstopUsdc"] = "0".into()).suggestion, Suggestion::NoSafeSize);
+    let capped = pool(&|v| v["reserves"][1]["config"]["supply_cap"] = "11000000000000".into());
+    assert!(matches!(capped.suggestion, Suggestion::CurrentCapIsEnough { size_usd: 110_000, .. }), "{:?}", capped.suggestion);
+    let harmless = pool(&|v| {
+        v["reserves"][1]["powers"] = serde_json::json!({"authRequired": false, "authRevocable": false, "clawbackEnabled": false});
+        v["reserves"][1]["poolBalance"]["clawback"] = false.into();
+    });
+    assert_eq!(harmless.suggestion, Suggestion::NotNeeded);
 }

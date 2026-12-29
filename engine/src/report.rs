@@ -76,16 +76,23 @@ pub fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-pub fn build(config_json: &str, options: &Options) -> Result<Report, Refusal> {
-    let pool: Pool = serde_json::from_str(config_json).map_err(|e| Refusal::UnreadableConfig { detail: e.to_string() })?;
-    let (plan, reserves) = Plan::new(&pool, options)?;
-    // Cada cenário tem seu próprio ambiente, então podem rodar ao mesmo tempo.
-    let scenarios = std::thread::scope(|s| {
-        let plan = &plan;
+pub fn parse(config_json: &str) -> Result<Pool, Refusal> {
+    serde_json::from_str(config_json).map_err(|e| Refusal::UnreadableConfig { detail: e.to_string() })
+}
+
+/// Cada cenário tem seu próprio ambiente, então podem rodar ao mesmo tempo.
+pub fn simulate(plan: &Plan) -> Result<Vec<Scenario>, Refusal> {
+    std::thread::scope(|s| {
         let running: Vec<_> = EVENTS.map(|event| s.spawn(move || scenario::run(plan, event))).into();
         running.into_iter().map(|t| t.join().map_err(|_| Refusal::ScenarioStopped))
-            .collect::<Result<Vec<_>, _>>()
-    })?;
+            .collect()
+    })
+}
+
+pub fn build(config_json: &str, options: &Options) -> Result<Report, Refusal> {
+    let pool = parse(config_json)?;
+    let (plan, reserves) = Plan::new(&pool, options)?;
+    let scenarios = simulate(&plan)?;
     let engine_wasm = sha256(POOL_WASM);
     let issuer = reserves.collateral.powers.unwrap_or_default();
     Ok(Report {

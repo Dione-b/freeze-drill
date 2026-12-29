@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { CANDIDATE_CODES, type Candidate, CandidateError, parseToken, scalePrice, withCandidate } from "../reader/src/candidate.ts";
-import { connect } from "../reader/src/network.ts";
+import { connect, connectWorking, isNetworkFailure } from "../reader/src/network.ts";
 import { readPool } from "../reader/src/pool.ts";
 import { findRecord } from "../reader/src/registry.ts";
 
@@ -27,7 +27,7 @@ const MAX_RUNNING = 4;
 
 /** Códigos de erro da API. O texto de cada um, e o das recusas do motor, está em `public/text.js`. */
 export const ERROR_CODES = [
-  "invalid_network", "invalid_pool", "unreadable_pool", "invalid_asset", "invalid_size", "invalid_factor",
+  "invalid_network", "invalid_pool", "unreadable_pool", "network_unavailable", "invalid_asset", "invalid_size", "invalid_factor",
   "invalid_hash", "body_too_large", "invalid_json", "busy", "internal", ...CANDIDATE_CODES,
 ] as const;
 interface ErrorBody { code: string; [value: string]: unknown }
@@ -80,16 +80,17 @@ async function config(target: Target): Promise<string> {
   const { network, pool, candidate } = target;
   const cached = configs.get(keyOf(target));
   if (cached && cached.expires > Date.now()) return cached.json;
-  let json: string;
-  if (candidate) {
-    const listed = await config({ network, pool });
-    json = await reading(() => withCandidate(connect(network), listed, candidate));
-  } else {
-    json = await reading(() => readPool(connect(network), pool).catch((e) => {
+  const listed = candidate && await config({ network, pool });
+  const json = await reading(async () => {
+    try {
+      const net = await connectWorking(network);
+      return candidate ? await withCandidate(net, listed!, candidate) : await readPool(net, pool);
+    } catch (e) {
+      if (e instanceof CandidateError) throw e;
       console.error(e);
-      throw refuse("unreadable_pool");
-    }));
-  }
+      throw refuse(isNetworkFailure(e) ? "network_unavailable" : "unreadable_pool");
+    }
+  });
   remember(target, json);
   return json;
 }
@@ -101,7 +102,7 @@ async function example(): Promise<string> {
   return json;
 }
 
-async function simulate(body: Record<string, unknown>): Promise<string> {
+async function simulate(body: Record<string, unknown>, ...mode: string[]): Promise<string> {
   const target = targetOf(body);
   const { asset, debt, sizeUsd, cFactor } = body;
   if (![asset, debt].every((id) => typeof id === "string" && /^C[A-Z2-7]{55}$/.test(id))) throw refuse("invalid_asset");
@@ -114,7 +115,7 @@ async function simulate(body: Record<string, unknown>): Promise<string> {
     await writeFile(file, json);
     const { stdout } = await promisify(execFile)(ENGINE, [
       file, "--asset", asset as string, "--debt", debt as string,
-      "--size-usd", String(sizeUsd), "--c-factor", String(cFactor), "--json-errors",
+      "--size-usd", String(sizeUsd), "--c-factor", String(cFactor), "--json-errors", ...mode,
     ], { timeout: 30_000 });
     return stdout;
   } catch (e) {
@@ -160,6 +161,10 @@ async function route(req: IncomingMessage, url: URL): Promise<string | null> {
       const body = await readBody(req);
       return simulating(() => simulate(body));
     }
+    case "POST /api/cap": {
+      const body = await readBody(req);
+      return simulating(() => simulate(body, "--suggest-cap"));
+    }
     default: return null;
   }
 }
@@ -178,7 +183,7 @@ export const app = createServer(async (req, res) => {
     return json === null ? send(404, "text/plain", "não encontrado") : send(200, "application/json", json);
   } catch (error) {
     const e = error instanceof CandidateError ? refuse(error.code) : error;
-    if (e instanceof Refused) return send(e.body.code === "busy" ? 503 : 400, "application/json", JSON.stringify({ error: e.body }));
+    if (e instanceof Refused) return send(["busy", "network_unavailable"].includes(e.body.code) ? 503 : 400, "application/json", JSON.stringify({ error: e.body }));
     console.error(e);
     return send(500, "application/json", JSON.stringify({ error: { code: "internal" } }));
   }

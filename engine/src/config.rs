@@ -19,6 +19,9 @@ pub struct Pool {
     pub min_collateral: i128,
     #[serde(deserialize_with = "int")]
     pub backstop_usdc: i128,
+    /// Parte do fundo de proteção que já pediu para sair, de 0 a 1.
+    #[serde(default)]
+    pub backstop_queued_pct: f64,
     pub reserves: Vec<Reserve>,
 }
 

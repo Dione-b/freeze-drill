@@ -30,6 +30,8 @@ Ele lê a configuração de um pool, cria uma cópia no seu computador e testa q
 
 O prejuízo cai primeiro no fundo de proteção do pool, chamado de *backstop*.
 
+O teste também responde quanto do token é demais: no exemplo, acima de **US$ 114.667** depositados, o pior caso não cabe mais no fundo. O motor roda o teste de novo nesse limite para confirmar.
+
 O relatório do exemplo está [registrado na testnet](https://stellar.expert/explorer/testnet/tx/f15937cd75e75900750d3c8cb371532636c440f225d0c77641549565901c556c), no [contrato deste projeto](https://stellar.expert/explorer/testnet/contract/CCJ5SSGB3SCJVC2BU7ZCZ3OUJ2HCZAEKMXPBRNCS3OIZ4FLH3FWAPZ6N). Ao rodar o exemplo, a página encontra o registro pelo hash do relatório.
 
 ### Os quatro cenários, ao vivo
@@ -101,6 +103,8 @@ cargo run -- ../pool.json --asset CODIGO_DO_TOKEN
 
 - `--c-factor 0.75` testa um token que o pool ainda não aceita como garantia. Aqui, cada US$ 100 em tokens contam como US$ 75.
 - `--network testnet`, no passo 1, lê um pool da testnet.
+- `--suggest-cap` mostra o limite de depósito em vez do relatório.
+- `MAINNET_RPC_URL` e `TESTNET_RPC_URL` definem o seu próprio servidor RPC. Se ele não responder, o leitor tenta os públicos.
 
 ### Um token que ainda não está no pool
 
@@ -156,7 +160,7 @@ As contas de teste são criadas automaticamente. Cada pool serve para um só ata
 ```bash
 (cd engine && cargo test && cargo build --release)
 (cd registry && cargo test)
-(cd reader && npm install)
+(cd reader && npm install && npm test)
 (cd web && npm install && npm test)   # depende do motor compilado e do leitor instalado
 ```
 

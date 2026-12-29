@@ -55,6 +55,15 @@ test("recusa entradas inválidas com uma explicação", async () => {
   assert.equal((await fetch(`${base}/api/record?hash=zz`)).status, 400);
 });
 
+test("sugere um teto de depósito que cabe no fundo de proteção", async () => {
+  const response = await fetch(`${base}/api/cap`, { method: "POST", body: JSON.stringify(await exampleRequest()) });
+  assert.equal(response.status, 200);
+  const { suggestion, backstopAvailableUsd } = await response.json() as { suggestion: { kind: string; sizeUsd: number; worstLossUsd: string }; backstopAvailableUsd: string };
+  assert.equal(suggestion.kind, "limit");
+  assert.ok(Number(suggestion.worstLossUsd) <= Number(backstopAvailableUsd));
+  assert.equal((await fetch(`${base}/api/cap`, { method: "POST", body: "{}" })).status, 400);
+});
+
 test("recusa um token candidato inválido antes de consultar a rede", async () => {
   const { network, pool, ...rest } = await exampleRequest();
   const token = `NEWRWA:${"G" + "A".repeat(51) + "AWHF"}`;
@@ -100,6 +109,14 @@ test("todo código de erro tem texto", async () => {
   const engine = variants.map((v) => v.trim().replace(/(?<!^)[A-Z]/g, "_$&").toLowerCase());
   assert.ok(engine.includes("above_supply_cap"));
   assert.deepEqual(Object.keys(TEXT.en.errors).sort(), [...ERROR_CODES, ...engine].sort());
+});
+
+test("todo tipo de teto sugerido tem texto", async () => {
+  const { TEXT } = await import("./public/text.js" as string);
+  const source = readFileSync(new URL("../engine/src/cap.rs", import.meta.url), "utf8");
+  const kinds = [...source.match(/pub enum Suggestion \{\n([\s\S]+?)\n\}/)![1]!.matchAll(/^ {4}([A-Z]\w+)/gm)]
+    .map(([, name]) => name!.replace(/(?<!^)[A-Z]/g, "_$&").toLowerCase());
+  assert.deepEqual([...Object.keys(TEXT.en.caps), "not_needed"].sort(), kinds.sort());
 });
 
 test("as duas línguas têm as mesmas chaves", async () => {

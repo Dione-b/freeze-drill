@@ -48,6 +48,7 @@ jobs:
       - run: cargo build --release --locked
         working-directory: engine
       - run: npm ci --prefix reader && npm ci --prefix web
+      - run: npm test --prefix reader
       - run: npm test --prefix web
 
   typecheck:
