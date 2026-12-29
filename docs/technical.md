@@ -127,7 +127,7 @@ Exposure to clawback in Blend is therefore small today. Freeze Drill is meant fo
 - Only classic Stellar tokens, with 7 decimals, are covered.
 - For a token outside the pool, the price comes from the user.
 - The test uses the powers the issuer has today. An issuer can turn them on later, unless its account is locked (`AUTH_IMMUTABLE`).
-- **A testnet reset would break the drill scripts.** `npm run stack` deploys from Blend wasms that are already on the network, so it only works again once someone uploads them.
+- **A testnet reset would erase the contracts and transactions linked here.** The drill can be repeated on the new network: `npm run stack` uploads any contract the network does not have. The recorded steps stay in `testnet/deployments/`.
 
 ## License
 

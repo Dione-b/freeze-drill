@@ -126,7 +126,7 @@ O relatório avisa que o token não está no pool e mostra o preço informado. O
 cd testnet
 npm install
 rm deployments/testnet.json   # remove os endereços do autor, para você criar os seus
-npm run stack                 # instala os contratos
+npm run stack                 # instala os contratos e envia os que faltarem na rede
 npm run pool                  # cria um pool com um empréstimo
 npm run drill                 # congela e confisca a garantia
 npm run liquidation           # roda os quatro cenários até o fim, em cerca de 45 minutos

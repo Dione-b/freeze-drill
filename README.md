@@ -158,7 +158,7 @@ The report says that the token is not in the pool and shows the price you gave. 
 cd testnet
 npm install
 rm deployments/testnet.json   # removes our addresses, so you create your own
-npm run stack                 # installs the contracts
+npm run stack                 # installs the contracts, and uploads the ones the network lacks
 npm run pool                  # creates a pool with a loan
 npm run drill                 # freezes and claws back the collateral
 npm run liquidation           # runs the four scenarios to the end, about 45 minutes

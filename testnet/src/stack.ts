@@ -1,16 +1,17 @@
 // Publica uma instalação própria da Blend v2 na testnet, uma única vez.
-// Usa os wasms que a Blend já subiu: o do pool tem o mesmo hash dos pools da mainnet.
+// Os wasms vêm de `wasm/` e são enviados só se a rede não os tiver. O do pool é o mesmo da mainnet.
 import { randomBytes } from "node:crypto";
-import { Asset, AuthClawbackEnabledFlag, AuthRevocableFlag, Operation } from "@stellar/stellar-sdk";
+import { readFileSync } from "node:fs";
+import { Asset, AuthClawbackEnabledFlag, AuthRevocableFlag, Operation, hash } from "@stellar/stellar-sdk";
 import {
-  type Accounts, classic, deployFromHash, deploySac, futureContractId, invoke,
-  loadAccounts, readDeployment, units, writeDeployment,
+  type Accounts, NETWORK, ROLES, classic, contractExists, deployFromHash, deploySac, futureContractId,
+  invoke, loadAccounts, readDeployment, units, uploadWasm, wasmExists, writeDeployment,
 } from "./chain.ts";
 
 export const WASM = {
-  comet: "8abc28913035c07411ed5d134e6bfeab4723d97ddd4d1a22a0605d35c94d1a36",
+  comet: "5d721fa580714291f6846fc01738e86d70acb47e449ea75312e272a0f7436dd8",
   cometFactory: "bf7adb09076853eb3aa569278754111d86e161e35e7dc6a984ecde2b9d6700ae",
-  oracle: "66c0b87b5eb481be594175d59e66ec9a9ac8945be0fec4e09f6c28bf7a1708be",
+  oracle: "6571dab599a3bc2ee3877d78c1ab8edcfa9eda212e500a67ccbc132decb658cf",
   emitter: "438a5528cff17ede6fe515f095c43c5f15727af17d006971485e52462e7e7b89",
   poolFactory: "31328050548831f63d2b72e37bcfd0bb7371b7907135755dbe09ed434d755ca9",
   backstop: "c1f4502a757e25c611f5a159bc1ab0eef64085adac6c68123dca66e87faffbc2",
@@ -23,16 +24,38 @@ export const assetsOf = (a: Accounts) => ({
   RWA: new Asset("RWATEST", a.issuer.publicKey()),
 });
 
+/** Envia os wasms que faltam na rede, um por conta para irem em paralelo. */
+async function ensureWasms(a: Accounts): Promise<void> {
+  const files = Object.entries(WASM).map(([name, expected]) => {
+    const wasm = readFileSync(new URL(`../wasm/${name}.wasm`, import.meta.url));
+    if (Buffer.from(hash(wasm)).toString("hex") !== expected) {
+      throw new Error(`wasm/${name}.wasm is not the expected file (SHA-256 ${expected})`);
+    }
+    return { name, expected, wasm };
+  });
+  await Promise.all(files.map(async ({ name, expected, wasm }, i) => {
+    if (await wasmExists(expected)) return;
+    await uploadWasm(a[ROLES[i % ROLES.length]!], wasm).catch((cause: unknown) => {
+      throw new Error(`could not upload wasm/${name}.wasm to ${NETWORK}`, { cause });
+    });
+    console.log(`wasm enviado: ${name}`);
+  }));
+}
+
 /** Preços do oráculo de teste, em dólar, na ordem [USDC, RWA]. */
 export const PRICES = { usdc: 1, rwa: 0.1 };
 
 async function main(): Promise<void> {
   const d = readDeployment();
   if (d.contracts.backstop) {
+    if (!(await contractExists(d.contracts.backstop))) {
+      throw new Error(`the contracts in deployments/${NETWORK}.json are no longer on ${NETWORK}. Delete that file and run again`);
+    }
     console.log("Instalação já existe:", d.contracts);
     return;
   }
   const a = await loadAccounts();
+  await ensureWasms(a);
   const { BLND, USDC, RWA } = assetsOf(a);
   const { admin, issuer, lender, borrower, liquidator } = a;
 
