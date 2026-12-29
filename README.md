@@ -32,9 +32,19 @@ The loss falls first on the pool's *backstop*, its insurance fund. We also ran t
 
 It also answers how much of the token is too much: in the example, above **$114,667** deposited, the worst case no longer fits in the backstop. The engine runs the test again at that limit to confirm it.
 
-**Who it is for:** people who manage a pool and need to know the risk of a token before accepting it as collateral. The token does not have to be in the pool yet.
+**Who it is for:** people who manage a pool and need to know the risk of a token **before accepting it** as collateral. Freeze Drill does not guard a pool after the issuer acts. It gives the numbers while the answer can still be no, or a lower cap.
 
 ![Report for the example: business as usual holds, the other three scenarios fail](docs/report.png)
+
+### On a pool we did not create
+
+[TestnetV2](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) is a public Blend v2 pool on testnet. None of its tokens can be frozen or clawed back. We asked what would change if it accepted one that can, with $85,000 deposited at a 75% collateral factor:
+
+- **Before:** no token in the pool has this risk.
+- **After:** a freeze leaves $54,500 of debt unpaid, and a clawback leaves $43,900.
+- **Limit:** above **$303,859** deposited, the worst case no longer fits in the backstop.
+
+This is a simulation with our own test token, on settings read on 2026-12-29. Nothing was sent to the pool. [Try it yourself](#test-a-token-before-listing-it).
 
 ## Run it
 
@@ -140,17 +150,27 @@ cargo run -- ../pool.json --asset TOKEN_CODE
 
 ### Test a token before listing it
 
-Give the token and a price when you read the pool. This example runs as is, with a test token that is not in our testnet pool:
+On the page, paste these values:
+
+| Field | Value |
+|---|---|
+| Pool address | `CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF` |
+| Token, under **Test a token before listing it** | `BONDTEST:GAXALJJ72HSTOBZETML6AKI2HO52PAQ3EDXGILROWZ4PF2S7QCBIOUWY` |
+| Price | `2.50` |
+
+From the terminal, give the token and a price when you read the pool:
 
 ```bash
 cd reader
-npm run --silent read -- CBRJXE6R3OTODQRTYVRTB47YVBTDLTKJDFAIYCU4XB7JYLYHJ7NZZZKY \
+npm run --silent read -- CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF \
   --candidate BONDTEST:GAXALJJ72HSTOBZETML6AKI2HO52PAQ3EDXGILROWZ4PF2S7QCBIOUWY --price 2.50 > ../pool.json
 cd ../engine
 cargo run -- ../pool.json --asset BONDTEST --c-factor 0.75
 ```
 
 The report says that the token is not in the pool and shows the price you gave. You must choose the collateral factor, because that is the decision being tested.
+
+The pool changes over time, and so do the numbers. To get the ones above, use the saved reading, `configs/testnet-v2-bondtest.json`, in place of `../pool.json`.
 
 ## Repeat the drill
 
