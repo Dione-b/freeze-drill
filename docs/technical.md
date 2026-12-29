@@ -87,6 +87,7 @@ We use our own Blend installation, because activating a pool in the official one
 | Clawback | 362 ledgers | 2,090 | 35,000 of 200,000, error 10 on the rest | 8,910 | 81% | 80.5% |
 | Unauthorized liquidator | 401 ledgers | 0 | 0, error 11 | 11,000 | 100% | 100% |
 
+- Both errors come from the token contract, not the pool: 10 is `BalanceError` (not enough tokens) and 11 is `BalanceDeauthorizedError` (the issuer does not authorize one of the accounts). The number alone is ambiguous, because the pool has its own error 10.
 - The bad debt is what the backstop owes in the pool's own books after the auction.
 - Amounts differ from the example because the positions are smaller. The shares are comparable, because both runs give the borrower 85% of the tokens in the pool.
 - The clawback bid landed one ledger after the point where the simulation bids, so it paid slightly less.

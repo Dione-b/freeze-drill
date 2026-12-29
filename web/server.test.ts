@@ -119,6 +119,15 @@ test("todo tipo de teto sugerido tem texto", async () => {
   assert.deepEqual([...Object.keys(TEXT.en.caps), "not_needed"].sort(), kinds.sort());
 });
 
+test("todo saque recusado no exemplo tem explicação", async () => {
+  const { TEXT } = await import("./public/text.js" as string);
+  const report = await (await post(await exampleRequest())).json() as {
+    scenarios: { outcome: { carefulLiquidator: { withdrawError?: string } } }[];
+  };
+  const codes = report.scenarios.flatMap((s) => s.outcome.carefulLiquidator.withdrawError?.match(/#\d+/)?.[0] ?? []);
+  assert.deepEqual([...new Set(codes)].sort(), Object.keys(TEXT.en.refusals).sort());
+});
+
 test("as duas línguas têm as mesmas chaves", async () => {
   const { TEXT } = await import("./public/text.js" as string);
   const keys = (o: object, prefix = ""): string[] => Object.entries(o).flatMap(([k, v]) =>
