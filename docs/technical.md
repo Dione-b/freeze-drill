@@ -92,6 +92,17 @@ We use our own Blend installation, because activating a pool in the official one
 - The clawback bid landed one ledger after the point where the simulation bids, so it paid slightly less.
 - In the first scenario, the bid lands just before ledger 200 to pay the whole debt, so the liquidator receives 99% of the collateral.
 
+### Refused withdrawals, 2026-12-29
+
+A call that fails in simulation is never sent, so the refusals above have no transaction. `npm run refused` simulates a depositor's withdrawal, lets the issuer act, and then sends it. Both failed on the network, with the errors in the token contract:
+
+- [After a freeze](https://stellar.expert/explorer/testnet/tx/aa48350649e999088ab9a3ca8807cd40154ff42ce8d9df5619f4359c66e791da): `BalanceDeauthorizedError` (#11).
+- [After a clawback](https://stellar.expert/explorer/testnet/tx/eafccbb1dc82e2ff46167d7eeba488705b1f8769672ffd0e5fd55bcb82ffb41a): `BalanceError` (#10). The pool had 25,000 tokens left and the withdrawal asked for 30,000.
+
+This can also happen by chance: a withdrawal that passed simulation fails, and still pays a fee, if the issuer acts first.
+
+When a transaction fails on the network, the scripts record its hash, and [`sororewind`](https://crates.io/crates/sororewind) can replay it.
+
 ### First drill, 2026-12-24
 
 On pool `CBRJXE6R…`, the borrower took another loan after a freeze and again after a clawback of 200,000 tokens. A depositor could not withdraw from the frozen pool (error 11).

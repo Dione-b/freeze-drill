@@ -49,6 +49,7 @@ The README has the addresses to paste, so you can repeat it. Nothing was sent to
 ## What is real and what is simulated
 
 - **On testnet:** all four scenarios, from the event to the liquidation. The debt left unpaid was 0%, 100%, 81% and 100%. The simulation gave 0%, 100%, 80.5% and 100%. The key transactions are linked in the README.
+- **Failed on testnet:** a depositor's withdrawals, [after a freeze](https://stellar.expert/explorer/testnet/tx/aa48350649e999088ab9a3ca8807cd40154ff42ce8d9df5619f4359c66e791da) and [after a clawback](https://stellar.expert/explorer/testnet/tx/eafccbb1dc82e2ff46167d7eeba488705b1f8769672ffd0e5fd55bcb82ffb41a). They were simulated before the issuer acted and sent after.
 - **Testnet only:** nothing here ran on mainnet, and we have no report from a mainnet pool.
 - **Simulated:** all the dollar amounts above, including the ones for TestnetV2.
 - **Assumptions:** position sizes and the price drop. We controlled the test accounts and the price oracle.

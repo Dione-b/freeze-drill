@@ -59,6 +59,17 @@ Repetimos os quatro cenários na testnet, cada um num pool próprio, com 200 mil
 
 **A simulação previu esse resultado:** 80,5% da dívida sem pagamento após o confisco, contra 81% na testnet, e os mesmos 0% e 100% nos outros cenários. Controlamos todas as contas e o oráculo de preço de teste. Os passos estão em [`liquidation.json`](testnet/deployments/liquidation.json).
 
+### Saques que falharam na rede
+
+O "erro 11" da tabela vem da simulação feita antes do envio, então aqueles saques não chegaram à rede. Para ter uma recusa que qualquer um possa conferir, simulamos o saque de um **depositante**, deixamos o emissor agir e só então enviamos a transação. Foi em [outro pool](https://stellar.expert/explorer/testnet/contract/CDZPYJGCGUAOTDJX6RCCNZHYCWLMXOK67KIP4OLFBDT6YK2TEVCTVRYR):
+
+| O emissor | Saque enviado depois | Erro no contrato do token |
+|---|---|---|
+| [congela o pool](https://stellar.expert/explorer/testnet/tx/95449f079bd52bbfcbd9a4af745168623cd4ef990fa66e4fd31578f1e322a79c) | [falhou](https://stellar.expert/explorer/testnet/tx/aa48350649e999088ab9a3ca8807cd40154ff42ce8d9df5619f4359c66e791da): 1.000 tokens | `BalanceDeauthorizedError` (#11) |
+| [confisca tudo, menos 25 mil tokens](https://stellar.expert/explorer/testnet/tx/d1864245260fe77f41adc41e9503a23de7727ead85f6869ffb10e02e2d67cc0b) | [falhou](https://stellar.expert/explorer/testnet/tx/eafccbb1dc82e2ff46167d7eeba488705b1f8769672ffd0e5fd55bcb82ffb41a): 30.000 tokens | `BalanceError` (#10) |
+
+Para ver o motivo de cada falha, rode `sororewind <hash da transação>`. A [sororewind](https://crates.io/crates/sororewind) é outra ferramenta do mesmo autor. Só funciona enquanto a rede ainda guarda a transação, cerca de uma semana. Os passos estão em [`refused-withdrawals.json`](testnet/deployments/refused-withdrawals.json).
+
 **Para quem é:** quem administra um pool e quer saber o risco de um token antes de aceitá-lo como garantia. O token não precisa estar no pool ainda.
 
 ## Use pela página
@@ -151,6 +162,7 @@ rm deployments/testnet.json   # remove os endereços do autor, para você criar 
 npm run stack                 # instala os contratos e envia os que faltarem na rede
 npm run pool                  # cria um pool com um empréstimo
 npm run drill                 # congela e confisca a garantia
+npm run refused               # envia dois saques que falham, num pool novo
 npm run liquidation           # roda os quatro cenários até o fim, em cerca de 45 minutos
 ```
 

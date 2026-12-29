@@ -1,5 +1,5 @@
 import type { Keypair } from "@stellar/stellar-sdk";
-import { invoke, read } from "./chain.ts";
+import { TransactionFailed, invoke, prepare, read } from "./chain.ts";
 
 export interface Step { step: string; ok: boolean; tx?: string; ledger?: number; error?: string }
 export interface Reserve {
@@ -11,10 +11,12 @@ interface Positions { collateral: [number, bigint][]; liabilities: [number, bigi
 
 export const RATE_SCALE = 10n ** 12n;
 
+const submitArgs = (who: Keypair, requests: Request[]) =>
+  ({ from: who.publicKey(), spender: who.publicKey(), to: who.publicKey(), requests });
 export const submit = (who: Keypair, pool: string, requests: Request[]) =>
-  invoke(who, pool, "submit", {
-    from: who.publicKey(), spender: who.publicKey(), to: who.publicKey(), requests,
-  });
+  invoke(who, pool, "submit", submitArgs(who, requests));
+export const prepareSubmit = (who: Keypair, pool: string, requests: Request[]) =>
+  prepare(who, pool, "submit", submitArgs(who, requests));
 
 export async function attempt(
   steps: Step[], step: string, action: () => Promise<{ hash: string; ledger?: number }>,
@@ -26,9 +28,10 @@ export async function attempt(
   } catch (e) {
     const text = e instanceof Error ? e.message : String(e);
     result = { step, ok: false, error: text.match(/Error\(\w+, #?\w+\)/)?.[0] ?? text.slice(0, 200) };
+    if (e instanceof TransactionFailed) result = { ...result, tx: e.hash, ledger: e.ledger };
   }
   steps.push(result);
-  console.log(result.ok ? "ok     " : "refused", step, result.tx ?? result.error);
+  console.log(result.ok ? "ok     " : "refused", step, [result.error, result.tx].filter(Boolean).join(" "));
   return result.ok;
 }
 

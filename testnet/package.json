@@ -8,6 +8,7 @@
     "stack": "node src/stack.ts",
     "pool": "node src/pool.ts",
     "drill": "node src/drill.ts",
+    "refused": "node src/refused.ts",
     "liquidation": "node src/liquidation.ts",
     "register": "node src/register.ts",
     "typecheck": "tsc --noEmit"
