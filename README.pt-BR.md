@@ -49,21 +49,22 @@ Repetimos os quatro cenários na testnet, cada um num pool próprio, com 200 mil
 
 ## Use pela página
 
-Com Docker:
+Com Docker, em computadores Intel ou Apple Silicon, sem compilar nem clonar nada:
 
 ```bash
-docker build -t freeze-drill .
-docker run --rm -p 4173:4173 freeze-drill
+docker run --rm -p 4173:4173 ghcr.io/dione-b/freeze-drill
 ```
 
-Ou com o [Rust](https://rustup.rs) e o [Node.js](https://nodejs.org) 22.18 ou mais novo:
+Ou a partir do código, com o [Rust](https://rustup.rs) e o [Node.js](https://nodejs.org) 22.18 ou mais novo:
 
 ```bash
 cd web
 npm start
 ```
 
-Abra http://localhost:4173 e clique em **Usar um exemplo**, ou cole o endereço de um pool. Para testar um token que o pool ainda não tem, abra **Testar um token antes de listar**. A página está em português e inglês. A primeira execução demora mais, porque compila o motor.
+Abra http://localhost:4173 e clique em **Usar um exemplo**, ou cole o endereço de um pool. Para testar um token que o pool ainda não tem, abra **Testar um token antes de listar**. A página está em português e inglês.
+
+A partir do código, a primeira execução demora mais, porque compila o motor. Para construir a imagem você mesmo, use `docker build -t freeze-drill .`. O CI só [publica a imagem](.github/workflows/image.yml) se ela gerar o mesmo relatório registrado na testnet.
 
 ## Use pelo terminal
 

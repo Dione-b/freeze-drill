@@ -11,8 +11,6 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/dione-b/freeze-drill
-  # Relatório do exemplo que está registrado na testnet.
-  EXAMPLE_REPORT: 82bb26d8173a3e5c1a8ab8945eb94da18ac9b8a353a33c13a490ff3741902701
 
 jobs:
   # Cada arquitetura compila na sua própria máquina: emular o Rust levaria muito mais tempo.
@@ -35,10 +33,7 @@ jobs:
       - name: Check that the page reproduces the registered report
         run: |
           docker run --rm --detach --name drill --publish 4173:4173 "$IMAGE:${{ matrix.arch }}"
-          curl --silent --show-error --fail --retry 20 --retry-delay 1 --retry-all-errors --output pool.json http://localhost:4173/api/example
-          jq '{network, pool, asset: .reserves[1].asset, debt: .reserves[0].asset, sizeUsd: 100000, cFactor: 0.75}' pool.json \
-            | curl --silent --show-error --fail --data @- --output report.json http://localhost:4173/api/simulate
-          echo "$EXAMPLE_REPORT  report.json" | sha256sum --check
+          .github/check-image.sh
           docker stop drill
       - name: Push
         if: github.ref == 'refs/heads/master'
@@ -55,3 +50,17 @@ jobs:
       - run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
           docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:amd64" "$IMAGE:arm64"
+
+  # O comando do README, numa máquina que nunca fez login. Fora da master, testa a imagem já publicada.
+  readme-command:
+    needs: publish
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          command=$(grep --max-count=1 '^docker run .*ghcr.io' README.md)
+          echo "$command"
+          $command &
+          .github/check-image.sh 90

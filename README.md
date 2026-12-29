@@ -36,21 +36,22 @@ The loss falls first on the pool's *backstop*, its insurance fund. We also ran t
 
 ## Run it
 
-With Docker:
+With Docker, on Intel or Apple Silicon, no build and no clone needed:
 
 ```bash
-docker build -t freeze-drill .
-docker run --rm -p 4173:4173 freeze-drill
+docker run --rm -p 4173:4173 ghcr.io/dione-b/freeze-drill
 ```
 
-Or with [Rust](https://rustup.rs) and [Node.js](https://nodejs.org) 22.18 or newer:
+Or from the source, with [Rust](https://rustup.rs) and [Node.js](https://nodejs.org) 22.18 or newer:
 
 ```bash
 cd web
 npm start
 ```
 
-Open http://localhost:4173 and click **Use an example**, or paste a pool address. To try a token the pool does not list, open **Test a token before listing it**. The page is in English and Portuguese. The first run takes a few minutes, because it compiles the engine.
+Open http://localhost:4173 and click **Use an example**, or paste a pool address. To try a token the pool does not list, open **Test a token before listing it**. The page is in English and Portuguese.
+
+From the source, the first run takes a few minutes, because it compiles the engine. To build the image yourself, run `docker build -t freeze-drill .`. CI [publishes the image](.github/workflows/image.yml) only if it reproduces the report registered on testnet.
 
 ## Check it on testnet
 
