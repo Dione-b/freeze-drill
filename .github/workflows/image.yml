@@ -39,17 +39,18 @@ jobs:
         if: github.ref == 'refs/heads/master'
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
-          docker push "$IMAGE:${{ matrix.arch }}"
+          .github/retry.sh docker push "$IMAGE:${{ matrix.arch }}"
 
   publish:
     if: github.ref == 'refs/heads/master'
     needs: build
     runs-on: ubuntu-24.04
-    permissions: { packages: write }
+    permissions: { contents: read, packages: write }
     steps:
+      - uses: actions/checkout@v4
       - run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
-          docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:amd64" "$IMAGE:arm64"
+          .github/retry.sh docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:amd64" "$IMAGE:arm64"
 
   # O comando do README, numa máquina que nunca fez login. Fora da master, testa a imagem já publicada.
   readme-command:
