@@ -1,13 +1,13 @@
 // Acesso à testnet: contas descartáveis, envio de transações e registro do que foi publicado.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import {
-  Address, Asset, BASE_FEE, Horizon, Keypair, Networks, Operation, TransactionBuilder,
+  Address, Asset, BASE_FEE, Contract, Horizon, Keypair, Networks, Operation, TransactionBuilder,
   contract, hash, rpc, xdr,
 } from "@stellar/stellar-sdk";
 
 /** `STELLAR_NETWORK=local` usa a rede do Docker (`stellar container start local`), sem publicar nada. */
 const LOCAL = process.env.STELLAR_NETWORK === "local";
-const NETWORK = LOCAL ? "local" : "testnet";
+export const NETWORK = LOCAL ? "local" : "testnet";
 export const RPC_URL = LOCAL ? "http://localhost:8000/rpc" : "https://soroban-testnet.stellar.org";
 export const PASSPHRASE = LOCAL ? Networks.STANDALONE : Networks.TESTNET;
 export const server = new rpc.Server(RPC_URL, { allowHttp: LOCAL });
@@ -143,6 +143,14 @@ async function sendContractOp(source: Keypair, op: xdr.Operation, what: string):
   const done = await server.pollTransaction(sent.hash, { attempts: 30 });
   if (done.status !== "SUCCESS") throw new Error(`${what}: ${done.status}`);
 }
+
+const exists = async (key: xdr.LedgerKey): Promise<boolean> =>
+  (await server.getLedgerEntries(key)).entries.length > 0;
+
+export const wasmExists = (wasmHash: string): Promise<boolean> =>
+  exists(xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(wasmHash, "hex") })));
+
+export const contractExists = (id: string): Promise<boolean> => exists(new Contract(id).getFootprint());
 
 /** Envia o wasm à rede e devolve o hash. */
 export async function uploadWasm(source: Keypair, wasm: Buffer): Promise<string> {
