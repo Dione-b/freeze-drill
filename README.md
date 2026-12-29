@@ -123,7 +123,7 @@ In each scenario of the report, `failures` lists what went wrong:
 | `liquidator_cannot_exit` | the collateral buyer could not withdraw all of it |
 | `bad_debt` | some debt was left that nobody paid |
 
-To test a real pool, read it first. This only reads public data: no transactions, no keys.
+To test another testnet pool, read it first. This only reads public data: no transactions, no keys.
 
 ```bash
 cd reader
@@ -134,7 +134,7 @@ cargo run -- ../pool.json --asset TOKEN_CODE
 ```
 
 - `--c-factor 0.75` tests a token the pool does not accept as collateral yet, counting each $100 as $75.
-- `--network testnet`, in the read step, reads a testnet pool.
+- `--network mainnet`, in the read step, reads a mainnet pool. This is experimental: the project is [built and tested on testnet only](docs/adr/0001-testnet-only.md).
 - `--suggest-cap` prints the deposit limit instead of the report.
 - `MAINNET_RPC_URL` and `TESTNET_RPC_URL` set your own RPC server. If it does not answer, the reader tries the public ones.
 
@@ -144,7 +144,7 @@ Give the token and a price when you read the pool. This example runs as is, with
 
 ```bash
 cd reader
-npm run --silent read -- CBRJXE6R3OTODQRTYVRTB47YVBTDLTKJDFAIYCU4XB7JYLYHJ7NZZZKY --network testnet \
+npm run --silent read -- CBRJXE6R3OTODQRTYVRTB47YVBTDLTKJDFAIYCU4XB7JYLYHJ7NZZZKY \
   --candidate BONDTEST:GAXALJJ72HSTOBZETML6AKI2HO52PAQ3EDXGILROWZ4PF2S7QCBIOUWY --price 2.50 > ../pool.json
 cd ../engine
 cargo run -- ../pool.json --asset BONDTEST --c-factor 0.75
@@ -168,6 +168,7 @@ Test accounts are created automatically. A clawback cannot be undone, so each po
 
 ## Limits
 
+- Everything here ran on testnet. Reading a mainnet pool is possible, but not covered by our tests.
 - It tests a fresh copy of the pool, not its users' real positions.
 - The amounts and the price drop are assumptions, not forecasts.
 - It only covers Blend v2 pools and classic Stellar tokens.

@@ -98,6 +98,8 @@ On pool `CBRJXE6R…`, the borrower took another loan after a freeze and again a
 
 ## What we saw on mainnet
 
+This was a single reading, for context. The project itself is [testnet only](adr/0001-testnet-only.md).
+
 On 2026-12-24 we read three Blend v2 pools, without sending any transaction. The list may be incomplete, and we did not read other protocols.
 
 - All three hold tokens whose issuer can freeze balances.

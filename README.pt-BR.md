@@ -86,7 +86,7 @@ A primeira execução demora mais, porque baixa e compila as dependências. O re
 | `liquidator_cannot_exit` | quem comprou a garantia não conseguiu sacá-la por inteiro |
 | `bad_debt` | sobrou dívida que ninguém pagou |
 
-### Um pool real
+### Outro pool da testnet
 
 Este passo só lê dados públicos: não envia transações nem pede chaves.
 
@@ -102,7 +102,7 @@ cargo run -- ../pool.json --asset CODIGO_DO_TOKEN
 ```
 
 - `--c-factor 0.75` testa um token que o pool ainda não aceita como garantia. Aqui, cada US$ 100 em tokens contam como US$ 75.
-- `--network testnet`, no passo 1, lê um pool da testnet.
+- `--network mainnet`, no passo 1, lê um pool da rede principal. É experimental: o projeto foi [feito e testado só na testnet](docs/adr/0001-testnet-only.md).
 - `--suggest-cap` mostra o limite de depósito em vez do relatório.
 - `MAINNET_RPC_URL` e `TESTNET_RPC_URL` definem o seu próprio servidor RPC. Se ele não responder, o leitor tenta os públicos.
 
@@ -112,7 +112,7 @@ Informe o token e um preço ao ler o pool. Este exemplo funciona como está, com
 
 ```bash
 cd reader
-npm run --silent read -- CBRJXE6R3OTODQRTYVRTB47YVBTDLTKJDFAIYCU4XB7JYLYHJ7NZZZKY --network testnet \
+npm run --silent read -- CBRJXE6R3OTODQRTYVRTB47YVBTDLTKJDFAIYCU4XB7JYLYHJ7NZZZKY \
   --candidate BONDTEST:GAXALJJ72HSTOBZETML6AKI2HO52PAQ3EDXGILROWZ4PF2S7QCBIOUWY --price 2.50 > ../pool.json
 cd ../engine
 cargo run -- ../pool.json --asset BONDTEST --c-factor 0.75
@@ -136,6 +136,7 @@ As contas de teste são criadas automaticamente. Cada pool serve para um só ata
 
 ## Limites
 
+- Tudo aqui rodou na testnet. Ler um pool da rede principal é possível, mas os nossos testes não cobrem isso.
 - O teste usa uma cópia nova do pool, não as posições reais dos usuários.
 - Os valores e a queda de preço são hipóteses, não previsões.
 - Só funciona com pools da Blend v2 e tokens clássicos da Stellar.
