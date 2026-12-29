@@ -50,7 +50,7 @@ The README has the addresses to paste, so you can repeat it. Nothing was sent to
 
 - **On testnet:** all four scenarios, from the event to the liquidation. The debt left unpaid was 0%, 100%, 81% and 100%. The simulation gave 0%, 100%, 80.5% and 100%. The key transactions are linked in the README.
 - **Testnet only:** nothing here ran on mainnet, and we have no report from a mainnet pool.
-- **Simulated:** the dollar amounts in the table above.
+- **Simulated:** all the dollar amounts above, including the ones for TestnetV2.
 - **Assumptions:** position sizes and the price drop. We controlled the test accounts and the price oracle.
 - **Not validated yet:** demand from pool managers.
 
