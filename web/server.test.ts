@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
+import { scalePrice } from "../reader/src/candidate.ts";
 import { ERROR_CODES, app } from "./server.ts";
 
 let base = "";
@@ -52,6 +53,30 @@ test("recusa entradas inválidas com uma explicação", async () => {
   }
   assert.equal((await fetch(`${base}/api/simulate`, { method: "POST", body: "x".repeat(5_000) })).status, 400);
   assert.equal((await fetch(`${base}/api/record?hash=zz`)).status, 400);
+});
+
+test("recusa um token candidato inválido antes de consultar a rede", async () => {
+  const { network, pool, ...rest } = await exampleRequest();
+  const token = `NEWRWA:${"G" + "A".repeat(51) + "AWHF"}`;
+  const cases = [
+    ["NEWRWA", "1", "invalid_candidate"], ["NEWRWA:GABC", "1", "invalid_candidate"], [`LONGERTHAN12X${token.slice(6)}`, "1", "invalid_candidate"],
+    [token, "0", "invalid_price"], [token, "-1", "invalid_price"], [token, "1e3", "invalid_price"], [token, "0.00000001", "invalid_price"],
+    ["RWATEST:GAMJZ4CLQCSXQIY63BQSKLY45LTXWD5KKM7365XUJQUJ6AY3RIY2EI4S", "0.1", "candidate_in_pool"],
+  ];
+  for (const [candidate, price, code] of cases as [string, string, string][]) {
+    const read = await fetch(`${base}/api/pool?${new URLSearchParams({ network, pool, candidate, price })}`);
+    for (const res of [read, await post({ network, pool, ...rest, candidate, price })]) {
+      assert.equal(res.status, 400, `${candidate} ${price}`);
+      assert.deepEqual(await res.json(), { error: { code } });
+    }
+  }
+});
+
+test("o preço do candidato usa as casas decimais do oráculo", () => {
+  assert.equal(scalePrice("1.05", 7), 10_500_000n);
+  assert.equal(scalePrice("1.05", 14), 105_000_000_000_000n);
+  assert.equal(scalePrice("100", 2), 10_000n);
+  assert.throws(() => scalePrice("0.001", 2), { code: "invalid_price" });
 });
 
 test("só serve os arquivos da página", async () => {

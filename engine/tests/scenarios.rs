@@ -1,6 +1,6 @@
 //! Congela o comportamento da Blend v2 que o produto denuncia, na configuração do pool da testnet.
 use simulado_engine::{
-    plan::Options,
+    plan::{Adjustment, Options},
     refusal::Refusal,
     report::{build, sha256, Report},
     scenario::{Event, Failure, Outcome, Skip},
@@ -130,6 +130,47 @@ fn liquidator_never_approved_cannot_exit() {
 fn same_input_gives_the_same_bytes() {
     let json = || serde_json::to_string(&build(TESTNET, &options()).unwrap()).unwrap();
     assert_eq!(json(), json());
+}
+
+/// Configuração com um token que não está no pool, como `reader/` a escreve.
+fn with_candidate(change: impl Fn(&mut serde_json::Value)) -> String {
+    let mut v: serde_json::Value = serde_json::from_str(TESTNET).unwrap();
+    let mut candidate = v["reserves"][1].clone();
+    candidate["asset"] = "CANDIDATE".into();
+    candidate["code"] = "NEWRWA".into();
+    candidate["candidate"] = true.into();
+    candidate["price"] = "25000000".into();
+    candidate["poolBalance"] = serde_json::Value::Null;
+    candidate["config"]["c_factor"] = 0.into();
+    candidate["config"]["l_factor"] = 0.into();
+    change(&mut candidate);
+    v["reserves"].as_array_mut().unwrap().push(candidate);
+    v.to_string()
+}
+
+#[test]
+fn tests_a_token_before_the_pool_lists_it() {
+    let listing = || Options { asset: "NEWRWA".into(), c_factor: Some(7_500_000), ..options() };
+    let r = build(&with_candidate(|_| {}), &listing()).unwrap();
+    assert_eq!(r.test.adjustments, [
+        Adjustment::TokenNotInPool { asset: "NEWRWA".into(), price_usd: "2.5000000".into() },
+    ]);
+    assert_eq!(r.test.clawback_on_current_balance, None);
+    assert_eq!(outcome(&r, Event::Control).failures, []);
+    // O pool nunca teve o token, então o saldo dele nascerá com a marca de confisco.
+    for event in [Event::FreezePool, Event::ClawbackPool, Event::UnauthorizedLiquidator] {
+        assert!(outcome(&r, event).failures.contains(&Failure::BadDebt), "{event:?}");
+    }
+
+    let harmless = with_candidate(|c| {
+        c["powers"] = serde_json::json!({"authRequired": false, "authRevocable": false, "clawbackEnabled": false});
+    });
+    let r = build(&harmless, &listing()).unwrap();
+    assert_eq!(r.scenarios.iter().filter(|s| s.applies).count(), 1);
+
+    // O fator de garantia é a decisão em teste, então não tem valor padrão.
+    let refused = build(&with_candidate(|_| {}), &Options { c_factor: None, ..listing() }).err();
+    assert_eq!(refused, Some(Refusal::NotCollateral { asset: "NEWRWA".into() }));
 }
 
 #[test]

@@ -30,7 +30,7 @@ Freeze Drill reads a pool's settings, rebuilds the pool on your machine with Ble
 
 The loss falls first on the pool's *backstop*, its insurance fund. We also ran the four scenarios [live on testnet](#the-four-scenarios-live), and the results match.
 
-**Who it is for:** people who manage a pool and need to know the risk of a token before accepting it as collateral.
+**Who it is for:** people who manage a pool and need to know the risk of a token before accepting it as collateral. The token does not have to be in the pool yet.
 
 ![Report for the example: business as usual holds, the other three scenarios fail](docs/report.png)
 
@@ -50,7 +50,7 @@ cd web
 npm start
 ```
 
-Open http://localhost:4173 and click **Use an example**, or paste a pool address. The page is in English and Portuguese. The first run takes a few minutes, because it compiles the engine.
+Open http://localhost:4173 and click **Use an example**, or paste a pool address. To try a token the pool does not list, open **Test a token before listing it**. The page is in English and Portuguese. The first run takes a few minutes, because it compiles the engine.
 
 ## Check it on testnet
 
@@ -130,8 +130,22 @@ cd ../engine
 cargo run -- ../pool.json --asset TOKEN_CODE
 ```
 
-- `--c-factor 0.75` tests a token the pool does not accept as collateral yet, counting each $100 as $75. The token must already be listed in the pool.
+- `--c-factor 0.75` tests a token the pool does not accept as collateral yet, counting each $100 as $75.
 - `--network testnet`, in the read step, reads a testnet pool.
+
+### Test a token before listing it
+
+Give the token and a price when you read the pool. This example runs as is, with a test token that is not in our testnet pool:
+
+```bash
+cd reader
+npm run --silent read -- CBRJXE6R3OTODQRTYVRTB47YVBTDLTKJDFAIYCU4XB7JYLYHJ7NZZZKY --network testnet \
+  --candidate BONDTEST:GAXALJJ72HSTOBZETML6AKI2HO52PAQ3EDXGILROWZ4PF2S7QCBIOUWY --price 2.50 > ../pool.json
+cd ../engine
+cargo run -- ../pool.json --asset BONDTEST --c-factor 0.75
+```
+
+The report says that the token is not in the pool and shows the price you gave. You must choose the collateral factor, because that is the decision being tested.
 
 ## Repeat the drill
 
@@ -152,7 +166,8 @@ Test accounts are created automatically. A clawback cannot be undone, so each po
 - It tests a fresh copy of the pool, not its users' real positions.
 - The amounts and the price drop are assumptions, not forecasts.
 - It only covers Blend v2 pools and classic Stellar tokens.
-- The token must already be listed in the pool.
+- For a token outside the pool, you supply the price.
+- It checks the powers the issuer has today. An issuer can turn them on later, unless its account is locked (`AUTH_IMMUTABLE`).
 - The registry proves that a report has not changed, not that it is right.
 
 ## Tests

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { CANDIDATE_CODES, type Candidate, CandidateError, parseToken, scalePrice, withCandidate } from "../reader/src/candidate.ts";
 import { connect } from "../reader/src/network.ts";
 import { readPool } from "../reader/src/pool.ts";
 import { findRecord } from "../reader/src/registry.ts";
@@ -27,7 +28,7 @@ const MAX_RUNNING = 4;
 /** Códigos de erro da API. O texto de cada um, e o das recusas do motor, está em `public/text.js`. */
 export const ERROR_CODES = [
   "invalid_network", "invalid_pool", "unreadable_pool", "invalid_asset", "invalid_size", "invalid_factor",
-  "invalid_hash", "body_too_large", "invalid_json", "busy", "internal",
+  "invalid_hash", "body_too_large", "invalid_json", "busy", "internal", ...CANDIDATE_CODES,
 ] as const;
 interface ErrorBody { code: string; [value: string]: unknown }
 
@@ -56,42 +57,57 @@ const simulating = limiter();
 
 // A simulação usa exatamente a configuração que a pessoa viu na tela.
 const configs = new Map<string, { json: string; expires: number }>();
-function remember(network: string, pool: string, json: string): void {
+interface Target { network: "mainnet" | "testnet"; pool: string; candidate?: Candidate }
+const keyOf = ({ network, pool, candidate }: Target) =>
+  [network, pool, ...(candidate ? [candidate.token, candidate.price] : [])].join(" ");
+function remember(target: Target, json: string): void {
   if (configs.size >= MAX_CACHED) configs.delete(configs.keys().next().value!);
-  configs.set(`${network}:${pool}`, { json, expires: Date.now() + CACHE_MS });
+  configs.set(keyOf(target), { json, expires: Date.now() + CACHE_MS });
 }
 
-function poolId(network: unknown, pool: unknown): { network: "mainnet" | "testnet"; pool: string } {
+function targetOf({ network, pool, candidate, price }: Record<string, unknown>): Target {
   if (network !== "mainnet" && network !== "testnet") throw refuse("invalid_network");
   if (typeof pool !== "string" || !/^C[A-Z2-7]{55}$/.test(pool)) throw refuse("invalid_pool");
-  return { network, pool };
+  if (candidate === undefined) return { network, pool };
+  if (typeof candidate !== "string") throw refuse("invalid_candidate");
+  if (typeof price !== "string") throw refuse("invalid_price");
+  parseToken(candidate);
+  scalePrice(price, 7);
+  return { network, pool, candidate: { token: candidate, price } };
 }
 
-async function config(network: "mainnet" | "testnet", pool: string): Promise<string> {
-  const cached = configs.get(`${network}:${pool}`);
+async function config(target: Target): Promise<string> {
+  const { network, pool, candidate } = target;
+  const cached = configs.get(keyOf(target));
   if (cached && cached.expires > Date.now()) return cached.json;
-  const json = await reading(() => readPool(connect(network), pool).catch((e) => {
-    console.error(e);
-    throw refuse("unreadable_pool");
-  }));
-  remember(network, pool, json);
+  let json: string;
+  if (candidate) {
+    const listed = await config({ network, pool });
+    json = await reading(() => withCandidate(connect(network), listed, candidate));
+  } else {
+    json = await reading(() => readPool(connect(network), pool).catch((e) => {
+      console.error(e);
+      throw refuse("unreadable_pool");
+    }));
+  }
+  remember(target, json);
   return json;
 }
 
 async function example(): Promise<string> {
   const json = await readFile(here("../engine/configs/testnet-rwa.json"), "utf8");
-  const { network, pool } = JSON.parse(json) as { network: string; pool: string };
-  remember(network, pool, json);
+  const { network, pool } = JSON.parse(json) as Target;
+  remember({ network, pool }, json);
   return json;
 }
 
 async function simulate(body: Record<string, unknown>): Promise<string> {
-  const { network, pool } = poolId(body.network, body.pool);
+  const target = targetOf(body);
   const { asset, debt, sizeUsd, cFactor } = body;
   if (![asset, debt].every((id) => typeof id === "string" && /^C[A-Z2-7]{55}$/.test(id))) throw refuse("invalid_asset");
   if (!Number.isInteger(sizeUsd) || (sizeUsd as number) < 100 || (sizeUsd as number) > 1e9) throw refuse("invalid_size");
   if (typeof cFactor !== "number" || !(cFactor > 0 && cFactor <= 1)) throw refuse("invalid_factor");
-  const json = await config(network, pool);
+  const json = await config(target);
   const dir = await mkdtemp(join(tmpdir(), "simulado-"));
   try {
     const file = join(dir, "pool.json");
@@ -138,10 +154,7 @@ async function route(req: IncomingMessage, url: URL): Promise<string | null> {
   const q = url.searchParams;
   switch (`${req.method} ${url.pathname}`) {
     case "GET /api/example": return example();
-    case "GET /api/pool": {
-      const { network, pool } = poolId(q.get("network"), q.get("pool"));
-      return config(network, pool);
-    }
+    case "GET /api/pool": return config(targetOf(Object.fromEntries(q)));
     case "GET /api/record": return record(q.get("hash"));
     case "POST /api/simulate": {
       const body = await readBody(req);
@@ -163,7 +176,8 @@ export const app = createServer(async (req, res) => {
     if (file) return send(200, file[1], await readFile(here(file[0])));
     const json = await route(req, url);
     return json === null ? send(404, "text/plain", "não encontrado") : send(200, "application/json", json);
-  } catch (e) {
+  } catch (error) {
+    const e = error instanceof CandidateError ? refuse(error.code) : error;
     if (e instanceof Refused) return send(e.body.code === "busy" ? 503 : 400, "application/json", JSON.stringify({ error: e.body }));
     console.error(e);
     return send(500, "application/json", JSON.stringify({ error: { code: "internal" } }));

@@ -16,8 +16,9 @@ pub struct Options {
 
 /// O que o motor mudou em relação ao pool lido.
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", rename_all_fields = "camelCase")]
 pub enum Adjustment {
+    TokenNotInPool { asset: String, price_usd: String },
     CollateralFactor { asset: String, pool: String, test: String },
     ReserveEnabled { asset: String },
     PoolActivated { status: u32 },
@@ -79,12 +80,22 @@ impl Plan {
         let mut adjustments = vec![];
         let mut collateral_config = collateral.config.clone();
         let mut debt_config = debt.config.clone();
-        if let Some(c) = o.c_factor.filter(|c| *c != collateral_config.c_factor) {
-            adjustments.push(Adjustment::CollateralFactor {
+        let unit = 10i128.pow(pool.oracle_decimals);
+        if collateral.candidate {
+            adjustments.push(Adjustment::TokenNotInPool {
                 asset: collateral.code.clone(),
-                pool: decimal(collateral_config.c_factor.into()),
-                test: decimal(c.into()),
+                price_usd: decimal(price(collateral)? * SCALAR_7 / unit),
             });
+        }
+        if let Some(c) = o.c_factor.filter(|c| *c != collateral_config.c_factor) {
+            // Um candidato não tem fator no pool com que comparar.
+            if !collateral.candidate {
+                adjustments.push(Adjustment::CollateralFactor {
+                    asset: collateral.code.clone(),
+                    pool: decimal(collateral_config.c_factor.into()),
+                    test: decimal(c.into()),
+                });
+            }
             collateral_config.c_factor = c;
         }
         for (r, config) in [(collateral, &mut collateral_config), (debt, &mut debt_config)] {
@@ -109,7 +120,6 @@ impl Plan {
         }
 
         let (collateral_price, debt_price) = (price(collateral)?, price(debt)?);
-        let unit = 10i128.pow(pool.oracle_decimals);
         let total = i128::from(o.size_usd) * SCALAR_7 * unit / collateral_price;
         // 85% é do devedor; o resto é de quem só depositou o ativo.
         let borrower_collateral = total * 85 / 100;

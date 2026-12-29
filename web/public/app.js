@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 let lang = navigator.language.startsWith("pt") ? "pt" : "en";
 let t = TEXT[lang];
 let pool = null;    // configuração lida
+let candidate = null;  // { token, price } de quem ainda não está no pool
 let report = null;  // { data, bytes, hash, record }
 
 /** Texto de um erro da API, na língua atual. */
@@ -25,6 +26,7 @@ function el(tag, props = {}, ...children) {
 const locale = () => (lang === "pt" ? "pt-BR" : "en-US");
 const number = (v) => Number(v).toLocaleString(locale(), { maximumFractionDigits: 0 });
 const usd = (v) => `US$ ${number(v)}`;
+const price = (v) => `US$ ${Number(v).toLocaleString(locale(), { maximumFractionDigits: 7 })}`;
 const percent = (v) => Number(v).toLocaleString(locale(), { style: "percent", maximumFractionDigits: 1 });
 
 function status(text, error = false) {
@@ -62,8 +64,10 @@ async function busy(message, work) {
   }
 }
 
-const loadPool = (url) => busy(t.reading, async () => {
+/** Lê o pool; `added` é o token que a pessoa quer testar antes de listar. */
+const loadPool = (url, added = null) => busy(t.reading, async () => {
   pool = await (await request(url)).json();
+  candidate = added;
   report = null;
   $("pool").value = pool.pool;
   $("network").value = pool.network;
@@ -82,9 +86,9 @@ function renderAssets() {
   box.hidden = !pool;
   if (!pool) return;
   const factorOf = (r) => r.config.c_factor / 1e7;
-  const testable = pool.reserves.filter((r) => r.powers && (r.powers.authRequired || r.powers.authRevocable || r.powers.clawbackEnabled || r.poolBalance?.clawback));
-  // Começa pelo caso mais grave: confiscável e já aceito como garantia.
-  const first = [...testable].sort((a, b) =>
+  const testable = pool.reserves.filter((r) => r.candidate || r.powers && (r.powers.authRequired || r.powers.authRevocable || r.powers.clawbackEnabled || r.poolBalance?.clawback));
+  // Começa pelo token que a pessoa acrescentou ou pelo caso mais grave: confiscável e já aceito como garantia.
+  const first = testable.find((r) => r.candidate) ?? [...testable].sort((a, b) =>
     (Number(b.poolBalance?.clawback ?? false) - Number(a.poolBalance?.clawback ?? false)) || factorOf(b) - factorOf(a))[0];
 
   const clawback = (r) => {
@@ -95,7 +99,7 @@ function renderAssets() {
     el("td", {}, testable.includes(r)
       ? el("label", {}, el("input", { type: "radio", name: "asset", value: r.asset, checked: r === first }), r.code)
       : r.code),
-    el("td", {}, factorOf(r) ? percent(factorOf(r)) : t.no),
+    el("td", {}, r.candidate ? t.notInPool : factorOf(r) ? percent(factorOf(r)) : t.no),
     el("td", {}, r.powers ? (r.powers.authRevocable ? t.yes : t.no) : t.noIssuer),
     el("td", {}, r.powers ? clawback(r) : t.noIssuer),
     el("td", {}, r.powers ? (r.powers.authRequired ? t.yes : t.no) : t.noIssuer)));
@@ -104,6 +108,7 @@ function renderAssets() {
     el("h2", {}, t.assetsTitle(pool.name)),
     el("p", { className: "note" }, first ? t.assetsHelp : t.noAsset),
     table([t.colAsset, t.colFactor, t.colFreeze, t.colClawback, t.colApproval], rows));
+  box.append(candidateForm());
   if (!first) return;
 
   const factor = el("input", { id: "factor", type: "number", min: 1, max: 100, step: "any", required: true });
@@ -128,10 +133,25 @@ function renderAssets() {
   box.append(form);
 }
 
+function candidateForm() {
+  const token = el("input", { required: true, pattern: "\\s*[A-Za-z0-9]{1,12}:G[A-Z2-7]{55}\\s*", spellcheck: false, autocomplete: "off", placeholder: "CODE:G…", value: candidate?.token ?? "" });
+  const price = el("input", { type: "number", min: 0.0000001, max: 999999999, step: "any", required: true, value: candidate?.price ?? "" });
+  const form = el("form", { className: "options" },
+    el("label", {}, t.candidateLabel, token), el("label", {}, t.priceLabel, price),
+    el("button", { type: "submit", className: "quiet" }, t.addCandidate));
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const added = { token: token.value.trim(), price: price.value };
+    loadPool(`/api/pool?${new URLSearchParams({ network: pool.network, pool: pool.pool, candidate: added.token, price: added.price })}`, added);
+  });
+  return el("details", { open: Boolean(candidate) || !pool.reserves.some((r) => r.powers) },
+    el("summary", {}, t.candidateTitle), el("p", { className: "note" }, t.candidateHelp), form);
+}
+
 const simulate = (asset, debt, sizeUsd, cFactor) => busy(t.simulating, async () => {
   const response = await request("/api/simulate", {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ network: pool.network, pool: pool.pool, asset, debt, sizeUsd, cFactor }),
+    body: JSON.stringify({ network: pool.network, pool: pool.pool, asset, debt, sizeUsd, cFactor, ...(candidate && { candidate: candidate.token, price: candidate.price }) }),
   });
   const bytes = await response.arrayBuffer();
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
@@ -191,7 +211,8 @@ function renderReport() {
   const verdict = worst > 0 ? t.verdictBad(test.collateral, usd(worst))
     : threats.some((s) => s.applies) ? t.verdictOk(test.collateral) : t.verdictNone(test.collateral);
   const adjustment = (a) => t.adjustments[a.kind](
-    a.kind === "collateral_factor" ? { ...a, pool: percent(a.pool), test: percent(a.test) } : a);
+    a.kind === "collateral_factor" ? { ...a, pool: percent(a.pool), test: percent(a.test) }
+      : a.kind === "token_not_in_pool" ? { ...a, price: price(a.priceUsd) } : a);
   const save = el("button", { type: "button", className: "quiet" }, t.download);
   save.addEventListener("click", () => {
     const url = URL.createObjectURL(new Blob([report.bytes], { type: "application/json" }));

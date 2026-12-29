@@ -4,7 +4,7 @@ import { type Net, address, call, contractValue } from "./network.ts";
 
 interface Powers { authRequired: boolean; authRevocable: boolean; clawbackEnabled: boolean }
 
-async function issuerPowers(net: Net, issuer: string): Promise<Powers> {
+export async function issuerPowers(net: Net, issuer: string): Promise<Powers> {
   const res = await fetch(`${net.horizon}/accounts/${issuer}`);
   if (!res.ok) throw new Error(`Horizon ${res.status} para o emissor ${issuer}`);
   const { flags } = (await res.json()) as { flags: Record<string, boolean> };
@@ -15,7 +15,7 @@ async function issuerPowers(net: Net, issuer: string): Promise<Powers> {
 }
 
 /** Saldo do pool no SAC. `clawback` é gravado quando o saldo nasce e vale mais que a flag atual. */
-async function poolBalance(net: Net, pool: string, asset: string) {
+export async function poolBalance(net: Net, pool: string, asset: string) {
   const key = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Balance"), address(pool)]);
   const value = await contractValue(net, asset, key);
   if (!value) return null; // o pool nunca recebeu este ativo

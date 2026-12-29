@@ -29,6 +29,9 @@ pub struct Reserve {
     pub code: String,
     pub issuer: Option<String>,
     pub native: bool,
+    /// Ainda não está no pool: `reader/` o acrescentou para o teste.
+    #[serde(default)]
+    pub candidate: bool,
     pub powers: Option<Powers>,
     #[serde(deserialize_with = "optional_int")]
     pub price: Option<i128>,

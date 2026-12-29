@@ -35,6 +35,20 @@ Step 5 runs twice, with two kinds of liquidator:
 
 If the issuer requires authorization, the unauthorized liquidator never received it. Otherwise, the issuer revokes it.
 
+### Tokens that are not in the pool yet
+
+`reader/` can add a token to the settings before the pool lists it. It checks that the token exists, reads its issuer's powers, and marks the reserve as a candidate. The report then carries a `token_not_in_pool` adjustment with the price used.
+
+| Parameter | Value for a candidate |
+|---|---|
+| Price | supplied by the user, never by the oracle |
+| Collateral factor | no default in the terminal; the page suggests 75% |
+| Borrowing | off: a candidate is only tested as collateral |
+| Interest curve | the one in our testnet pool; it does not affect the result, because nobody borrows the candidate |
+| Deposit cap | none |
+
+If the pool already holds a balance of the token, the clawback mark of that balance is used. Otherwise, the issuer's current flag decides.
+
 ## Results for the example
 
 Testnet pool settings, $85,000 of collateral and about $54,500 of debt at liquidation:
@@ -99,7 +113,8 @@ Exposure to clawback in Blend is therefore small today. Freeze Drill is meant fo
 - Position sizes and the price drop are assumptions.
 - The auction in which the backstop pays the bad debt is not simulated.
 - Only classic Stellar tokens, with 7 decimals, are covered.
-- The token must already be listed in the pool.
+- For a token outside the pool, the price comes from the user.
+- The test uses the powers the issuer has today. An issuer can turn them on later, unless its account is locked (`AUTH_IMMUTABLE`).
 - **A testnet reset would break the drill scripts.** `npm run stack` deploys from Blend wasms that are already on the network, so it only works again once someone uploads them.
 
 ## License
