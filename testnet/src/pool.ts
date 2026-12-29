@@ -16,7 +16,7 @@ export const SCENARIO = {
   backstopLp: 50_001, backstopBlnd: 500_100, backstopUsdc: 12_510,
 };
 
-const reserve = (cFactor: number, lFactor: number) => ({
+export const reserve = (cFactor: number, lFactor: number) => ({
   index: 0, decimals: 7, c_factor: Number(units(cFactor)), l_factor: Number(units(lFactor)),
   util: 8_000_000, max_util: 9_500_000, r_base: 50_000, r_one: 500_000, r_two: 1_000_000,
   r_three: 10_000_000, reactivity: 20, supply_cap: 2n ** 127n - 1n, enabled: true,

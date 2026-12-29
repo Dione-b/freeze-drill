@@ -18,7 +18,7 @@ export const horizon = new Horizon.Server(
 /** Unidade de 7 casas decimais usada pelos ativos clássicos. */
 export const units = (n: number): bigint => BigInt(Math.round(n * 1e7));
 
-export const ROLES = ["admin", "issuer", "lender", "borrower", "liquidator", "oracle"] as const;
+export const ROLES = ["admin", "issuer", "lender", "borrower", "liquidator", "blockedLiquidator", "oracle"] as const;
 export type Role = (typeof ROLES)[number];
 export type Accounts = Record<Role, Keypair>;
 
@@ -80,16 +80,20 @@ const clientOptions = (signer: Keypair) => ({
 
 type Method = (args?: object) => Promise<contract.AssembledTransaction<unknown>>;
 
-/** Chama um método, assina com `signer` e devolve o resultado e o hash. */
+/** Chama um método, assina com `signer` e devolve o resultado, o hash e o ledger. */
 export async function invoke<T = unknown>(
   signer: Keypair, contractId: string, method: string, args?: object,
-): Promise<{ result: T; hash: string }> {
+): Promise<{ result: T; hash: string; ledger?: number }> {
   const client = await contract.Client.from({ contractId, ...clientOptions(signer) });
   const fn = (client as unknown as Record<string, Method>)[method];
   if (!fn) throw new Error(`${contractId} não tem o método ${method}`);
   const tx = await fn(args);
   const sent = await tx.signAndSend();
-  return { result: sent.result as T, hash: sent.sendTransactionResponse?.hash ?? "" };
+  const done = sent.getTransactionResponse;
+  return {
+    result: sent.result as T, hash: sent.sendTransactionResponse?.hash ?? "",
+    ledger: done && "ledger" in done ? done.ledger : undefined,
+  };
 }
 
 /** Lê sem enviar transação. */
