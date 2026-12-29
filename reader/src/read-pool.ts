@@ -1,15 +1,26 @@
-// Uso: npm run read -- <pool> [--network mainnet|testnet] > pool.json
+// Uso: npm run read -- <pool> [--network mainnet|testnet] [--candidate CODE:ISSUER --price 1.00] > pool.json
 import { parseArgs } from "node:util";
 import { StrKey } from "@stellar/stellar-sdk";
+import { CandidateError, withCandidate } from "./candidate.ts";
 import { connect, isNetwork } from "./network.ts";
 import { readPool } from "./pool.ts";
 
-const { values: { network }, positionals: [pool] } = parseArgs({
+const { values: { network, candidate, price }, positionals: [pool] } = parseArgs({
   allowPositionals: true,
-  options: { network: { type: "string", default: "mainnet" } },
+  options: {
+    network: { type: "string", default: "mainnet" }, candidate: { type: "string" }, price: { type: "string" },
+  },
 });
-if (!pool || !StrKey.isValidContract(pool) || !isNetwork(network)) {
-  console.error("uso: npm run read -- <endereço do pool> [--network mainnet|testnet]");
+if (!pool || !StrKey.isValidContract(pool) || !isNetwork(network) || !candidate !== !price) {
+  console.error("usage: npm run read -- POOL_ADDRESS [--network mainnet|testnet] [--candidate CODE:ISSUER --price DOLLARS]");
   process.exit(2);
 }
-console.log(await readPool(connect(network), pool));
+const net = connect(network);
+try {
+  const config = await readPool(net, pool);
+  console.log(candidate && price ? await withCandidate(net, config, { token: candidate, price }) : config);
+} catch (e) {
+  if (!(e instanceof CandidateError)) throw e;
+  console.error(`error: ${e.message}`);
+  process.exit(1);
+}

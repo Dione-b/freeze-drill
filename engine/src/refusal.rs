@@ -27,7 +27,7 @@ impl fmt::Display for Refusal {
             UnreadableConfig { detail } => write!(f, "cannot read the pool config: {detail}"),
             UnknownSchema { schema } => write!(f, "unknown config format {schema}"),
             AmbiguousAsset { asset } => write!(f, "the pool has more than one {asset}; use the contract address"),
-            AssetNotInPool { asset, options } => write!(f, "{asset} is not in the pool; options: {options}"),
+            AssetNotInPool { asset, options } => write!(f, "{asset} is not in the pool; options: {options}. To test a token before listing it, read the pool with --candidate"),
             NoPrice { asset } => write!(f, "the pool's oracle has no price for {asset}"),
             SameAsset => write!(f, "the collateral and the borrowed asset must be different"),
             NoClassicIssuer { asset } => write!(f, "{asset} has no classic issuer, so there is no freeze or clawback to simulate"),

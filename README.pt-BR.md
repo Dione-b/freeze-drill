@@ -45,7 +45,7 @@ Repetimos os quatro cenários na testnet, cada um num pool próprio, com 200 mil
 
 **A simulação previu esse resultado:** 80,5% da dívida sem pagamento após o confisco, contra 81% na testnet, e os mesmos 0% e 100% nos outros cenários. Controlamos todas as contas e o oráculo de preço de teste. Os passos estão em [`liquidation.json`](testnet/deployments/liquidation.json).
 
-**Para quem é:** quem administra um pool e quer saber o risco de um token antes de aceitá-lo como garantia.
+**Para quem é:** quem administra um pool e quer saber o risco de um token antes de aceitá-lo como garantia. O token não precisa estar no pool ainda.
 
 ## Use pela página
 
@@ -63,7 +63,7 @@ cd web
 npm start
 ```
 
-Abra http://localhost:4173 e clique em **Usar um exemplo**, ou cole o endereço de um pool. A página está em português e inglês. A primeira execução demora mais, porque compila o motor.
+Abra http://localhost:4173 e clique em **Usar um exemplo**, ou cole o endereço de um pool. Para testar um token que o pool ainda não tem, abra **Testar um token antes de listar**. A página está em português e inglês. A primeira execução demora mais, porque compila o motor.
 
 ## Use pelo terminal
 
@@ -98,8 +98,22 @@ cd ../engine
 cargo run -- ../pool.json --asset CODIGO_DO_TOKEN
 ```
 
-- `--c-factor 0.75` testa um token que o pool ainda não aceita como garantia. Aqui, cada US$ 100 em tokens contam como US$ 75. O token já precisa estar cadastrado no pool.
+- `--c-factor 0.75` testa um token que o pool ainda não aceita como garantia. Aqui, cada US$ 100 em tokens contam como US$ 75.
 - `--network testnet`, no passo 1, lê um pool da testnet.
+
+### Um token que ainda não está no pool
+
+Informe o token e um preço ao ler o pool. Este exemplo funciona como está, com um token de teste que não está no nosso pool da testnet:
+
+```bash
+cd reader
+npm run --silent read -- CBRJXE6R3OTODQRTYVRTB47YVBTDLTKJDFAIYCU4XB7JYLYHJ7NZZZKY --network testnet \
+  --candidate BONDTEST:GAXALJJ72HSTOBZETML6AKI2HO52PAQ3EDXGILROWZ4PF2S7QCBIOUWY --price 2.50 > ../pool.json
+cd ../engine
+cargo run -- ../pool.json --asset BONDTEST --c-factor 0.75
+```
+
+O relatório avisa que o token não está no pool e mostra o preço informado. O fator de garantia você precisa escolher, porque é essa decisão que está em teste.
 
 ## Repita o ataque na testnet
 
@@ -120,7 +134,8 @@ As contas de teste são criadas automaticamente. Cada pool serve para um só ata
 - O teste usa uma cópia nova do pool, não as posições reais dos usuários.
 - Os valores e a queda de preço são hipóteses, não previsões.
 - Só funciona com pools da Blend v2 e tokens clássicos da Stellar.
-- O token já precisa estar cadastrado no pool.
+- Para um token fora do pool, quem informa o preço é você.
+- O teste considera os poderes que o emissor tem hoje. Ele pode ativá-los depois, a menos que a conta esteja travada (`AUTH_IMMUTABLE`).
 - O registro prova que um relatório não mudou, não que ele está certo.
 
 ## Pastas
