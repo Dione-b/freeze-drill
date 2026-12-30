@@ -1,14 +1,18 @@
 // Serve a página e liga o leitor ao motor. Não guarda chaves nem envia transações.
-import { readFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { type IncomingMessage, createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { CANDIDATE_CODES, type Candidate, CandidateError, parseToken, scalePrice, withCandidate } from "../reader/src/candidate.ts";
 import { connect, connectWorking, isNetworkFailure } from "../reader/src/network.ts";
 import { readPool } from "../reader/src/pool.ts";
 import { findRecord } from "../reader/src/registry.ts";
-import { EngineRefused, runEngine } from "./run-engine.ts";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+const ENGINE = here("../engine/target/release/simulado");
 const FILES: Record<string, [string, string]> = {
   "/": ["public/index.html", "text/html"],
   "/app.js": ["public/app.js", "text/javascript"],
@@ -105,27 +109,22 @@ async function simulate(body: Record<string, unknown>, ...mode: string[]): Promi
   if (!Number.isInteger(sizeUsd) || (sizeUsd as number) < 100 || (sizeUsd as number) > 1e9) throw refuse("invalid_size");
   if (typeof cFactor !== "number" || !(cFactor > 0 && cFactor <= 1)) throw refuse("invalid_factor");
   const json = await config(target);
-  const args = [
-    "--asset", asset as string, "--debt", debt as string,
-    "--size-usd", String(sizeUsd), "--c-factor", String(cFactor), "--json-errors", ...mode,
-  ];
+  const dir = await mkdtemp(join(tmpdir(), "simulado-"));
   try {
-    return await engine(json, args);
+    const file = join(dir, "pool.json");
+    await writeFile(file, json);
+    const { stdout } = await promisify(execFile)(ENGINE, [
+      file, "--asset", asset as string, "--debt", debt as string,
+      "--size-usd", String(sizeUsd), "--c-factor", String(cFactor), "--json-errors", ...mode,
+    ], { timeout: 30_000 });
+    return stdout;
   } catch (e) {
-    if (e instanceof EngineRefused) throw new Refused(e.body);
+    const refusal = String((e as { stderr?: string }).stderr ?? "").match(/^\{"code":.+\}$/m)?.[0];
+    if (refusal) throw new Refused(JSON.parse(refusal) as ErrorBody);
     throw e;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
-}
-
-/** Na Vercel o motor é outro serviço, em `ENGINE_URL`. Sem a variável, o binário roda aqui mesmo. */
-async function engine(config: string, args: string[]): Promise<string> {
-  const url = process.env.ENGINE_URL;
-  if (!url) return runEngine(config, args);
-  const res = await fetch(url, { method: "POST", body: JSON.stringify({ config, args }), signal: AbortSignal.timeout(40_000) });
-  const text = await res.text();
-  if (res.status === 422) throw new EngineRefused(JSON.parse(text) as EngineRefused["body"]);
-  if (!res.ok) throw new Error(`o serviço do motor respondeu ${res.status}`);
-  return text;
 }
 
 /** Procura o hash no contrato publicado pelo autor deste repositório. */

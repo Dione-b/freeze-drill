@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { scalePrice } from "../reader/src/candidate.ts";
-import { engine } from "./engine-server.ts";
 import { ERROR_CODES, app } from "./server.ts";
 
 let base = "";
@@ -134,21 +133,4 @@ test("as duas línguas têm as mesmas chaves", async () => {
   const keys = (o: object, prefix = ""): string[] => Object.entries(o).flatMap(([k, v]) =>
     typeof v === "object" ? keys(v, `${prefix}${k}.`) : [`${prefix}${k}:${typeof v}`]).sort();
   assert.deepEqual(keys(TEXT.pt), keys(TEXT.en));
-});
-
-test("com o motor em outro serviço, o relatório e as recusas são os mesmos", async () => {
-  const body = await exampleRequest();
-  const answers = async () => Promise.all([body, { ...body, debt: body.asset }].map(async (b) => {
-    const res = await post(b);
-    return [res.status, await res.text()];
-  }));
-  const local = await answers();
-  await new Promise<void>((done) => engine.listen(0, "127.0.0.1", done));
-  process.env.ENGINE_URL = `http://127.0.0.1:${(engine.address() as AddressInfo).port}`;
-  try {
-    assert.deepEqual(await answers(), local);
-  } finally {
-    delete process.env.ENGINE_URL;
-    engine.close();
-  }
 });
