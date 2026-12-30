@@ -74,7 +74,11 @@ Para ver o motivo de cada falha, rode `sororewind <hash da transação>`. A [sor
 
 ## Use pela página
 
-Com Docker, em computadores Intel ou Apple Silicon, sem compilar nem clonar nada:
+**[Abra a demonstração online](https://LINK-DA-DEMO)** e clique em **Usar um exemplo**. Não precisa instalar nada. Você também pode colar o endereço de um pool, ou abrir **Testar um token antes de listar** para testar um token que o pool ainda não tem. A página está em português e inglês.
+
+### No seu computador
+
+Com Docker, em computadores Intel ou Apple Silicon, sem compilar nem clonar nada. Rode e abra http://localhost:4173:
 
 ```bash
 docker run --rm -p 4173:4173 ghcr.io/dione-b/freeze-drill
@@ -86,8 +90,6 @@ Ou a partir do código, com o [Rust](https://rustup.rs) e o [Node.js](https://no
 cd web
 npm start
 ```
-
-Abra http://localhost:4173 e clique em **Usar um exemplo**, ou cole o endereço de um pool. Para testar um token que o pool ainda não tem, abra **Testar um token antes de listar**. A página está em português e inglês.
 
 A partir do código, a primeira execução demora mais, porque compila o motor. Para construir a imagem você mesmo, use `docker build -t freeze-drill .`. O CI só [publica a imagem](.github/workflows/image.yml) se ela gerar o mesmo relatório registrado na testnet.
 

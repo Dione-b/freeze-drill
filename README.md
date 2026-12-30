@@ -48,7 +48,11 @@ This is a simulation with our own test token, on settings read on 2026-12-29. No
 
 ## Run it
 
-With Docker, on Intel or Apple Silicon, no build and no clone needed:
+**[Open the live demo](https://LINK-DA-DEMO)** and click **Use an example**. Nothing to install. You can also paste a pool address, or open **Test a token before listing it** to try a token the pool does not list. The page is in English and Portuguese.
+
+### On your own computer
+
+With Docker, on Intel or Apple Silicon, no build and no clone needed. Run this and open http://localhost:4173:
 
 ```bash
 docker run --rm -p 4173:4173 ghcr.io/dione-b/freeze-drill
@@ -60,8 +64,6 @@ Or from the source, with [Rust](https://rustup.rs) and [Node.js](https://nodejs.
 cd web
 npm start
 ```
-
-Open http://localhost:4173 and click **Use an example**, or paste a pool address. To try a token the pool does not list, open **Test a token before listing it**. The page is in English and Portuguese.
 
 From the source, the first run takes a few minutes, because it compiles the engine. To build the image yourself, run `docker build -t freeze-drill .`. CI [publishes the image](.github/workflows/image.yml) only if it reproduces the report registered on testnet.
 
