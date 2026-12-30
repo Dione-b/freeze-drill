@@ -19,5 +19,5 @@ The reader and the page use testnet by default. They can still read a mainnet po
 
 - Every claim can be checked on testnet, with the transactions linked in the README.
 - We have no report from a real pool. Whether pool managers would use this is still an open question.
-- The report from a mainnet pool ([#6](https://github.com/Dione-b/orbit/issues/6)) is out of scope.
+- The report from a mainnet pool ([#6](https://github.com/Dione-b/freeze-drill/issues/6)) is out of scope.
 - A testnet reset erases the evidence on the network. The recorded steps stay in [`testnet/deployments/`](../../testnet/deployments).

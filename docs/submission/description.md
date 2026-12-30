@@ -39,8 +39,8 @@ The README has the addresses to paste, so you can repeat it. Nothing was sent to
 
 ## Check it yourself
 
-- Video: https://github.com/Dione-b/orbit/blob/master/docs/demo.mp4
-- Code and instructions: https://github.com/Dione-b/orbit
+- Video: https://github.com/Dione-b/freeze-drill/blob/master/docs/demo.mp4
+- Code and instructions: https://github.com/Dione-b/freeze-drill
 - Run it on your computer with Docker, then open http://localhost:4173: `docker run --rm -p 4173:4173 ghcr.io/dione-b/freeze-drill`
 - There is no hosted demo.
 - Registry contract, written for this project (testnet): [`CCJ5SSGB3SCJVC2BU7ZCZ3OUJ2HCZAEKMXPBRNCS3OIZ4FLH3FWAPZ6N`](https://stellar.expert/explorer/testnet/contract/CCJ5SSGB3SCJVC2BU7ZCZ3OUJ2HCZAEKMXPBRNCS3OIZ4FLH3FWAPZ6N)
