@@ -1,0 +1,4 @@
+# Publica na Vercel a imagem que o CI já testou, sem compilar de novo.
+# Nas configurações do projeto na Vercel, defina também PORT=3000.
+FROM ghcr.io/dione-b/freeze-drill:latest
+ENV PORT=3000
