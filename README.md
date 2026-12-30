@@ -1,6 +1,6 @@
 # Freeze Drill
 
-[![CI](https://github.com/Dione-b/orbit/actions/workflows/ci.yml/badge.svg)](https://github.com/Dione-b/orbit/actions/workflows/ci.yml)
+[![CI](https://github.com/Dione-b/freeze-drill/actions/workflows/ci.yml/badge.svg)](https://github.com/Dione-b/freeze-drill/actions/workflows/ci.yml)
 
 **A stress test for lending pools on Stellar.** It answers one question: what happens to the pool's money if the issuer freezes or claws back the token used as collateral?
 
