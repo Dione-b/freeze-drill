@@ -1,0 +1,12 @@
+# Serviço público `web` na Vercel: a página e o leitor. O motor é o serviço `engine`.
+FROM node:24-bookworm-slim
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=80
+WORKDIR /app
+COPY reader/package.json reader/package-lock.json ./reader/
+RUN npm ci --prefix reader
+COPY reader/src ./reader/src
+COPY web/package.json web/server.ts web/run-engine.ts ./web/
+COPY web/public ./web/public
+COPY engine/configs ./engine/configs
+COPY testnet/deployments ./testnet/deployments
+CMD ["node", "web/server.ts"]

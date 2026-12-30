@@ -14,7 +14,7 @@ WORKDIR /app
 COPY reader/package.json reader/package-lock.json ./reader/
 RUN npm ci --prefix reader
 COPY reader/src ./reader/src
-COPY web/package.json web/server.ts ./web/
+COPY web/package.json web/server.ts web/run-engine.ts ./web/
 COPY web/public ./web/public
 COPY engine/configs ./engine/configs
 COPY testnet/deployments ./testnet/deployments
